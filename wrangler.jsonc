@@ -46,6 +46,21 @@
 
 	"images": {
 		"binding": "IMAGES"
+	},
+
+	// Worker de teste: `npm run deploy:teste`. Sobe como "app-teste", só na URL
+	// .workers.dev, sem o domínio de produção e com segredos próprios
+	// (npx wrangler secret put DATABASE_URL --env teste).
+	"env": {
+		"teste": {
+			"name": "app-teste",
+			"workers_dev": true,
+			"routes": [],
+			"services": [
+				{ "binding": "WORKER_SELF_REFERENCE", "service": "app-teste" }
+			],
+			"images": { "binding": "IMAGES" }
+		}
 	}
 
 	// Segredos de runtime não entram neste arquivo:
