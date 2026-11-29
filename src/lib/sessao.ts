@@ -24,13 +24,11 @@ async function livre(): Promise<boolean> {
  *
  * Rodando localmente com o acesso livre ligado (src/lib/dev.ts), uma sessão
  * ausente devolve a conta de demonstração em vez de null — é isso que faz o
- * relatório abrir em localhost sem telefone nem código. Uma sessão de
+ * relatório abrir em localhost sem login. Uma sessão de
  * verdade, se existir, continua tendo preferência.
  */
 export async function contaAtual(): Promise<Conta | null> {
-  const token = bancoConfigurado()
-    ? (await cookies()).get(COOKIE_SESSAO)?.value ?? ""
-    : "";
+  const token = bancoConfigurado() ? await tokenAtual() : "";
 
   if (token) {
     try {
@@ -42,6 +40,25 @@ export async function contaAtual(): Promise<Conta | null> {
   }
 
   return (await livre()) ? CONTA_DEMO : null;
+}
+
+/** Token do cookie de sessão desta requisição ("" se não houver). */
+export async function tokenAtual(): Promise<string> {
+  return (await cookies()).get(COOKIE_SESSAO)?.value ?? "";
+}
+
+/**
+ * IP de quem fez a requisição, para o limite de tentativas.
+ * Na Cloudflare vem em `cf-connecting-ip`; fora dela, no x-forwarded-for.
+ */
+export function ipDaRequisicao(req: Request): string {
+  const h = req.headers;
+  return (
+    h.get("cf-connecting-ip") ??
+    h.get("x-forwarded-for")?.split(",")[0] ??
+    h.get("x-real-ip") ??
+    "local"
+  ).trim();
 }
 
 /**

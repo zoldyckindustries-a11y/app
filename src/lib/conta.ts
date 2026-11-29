@@ -1,22 +1,26 @@
-// Contas, sessões e liberações de acesso.
+// Contas, senhas, sessões e liberações de acesso — tudo via Prisma.
 //
 // A conta é do COMPRADOR e nasce do postback da PerfectPay, não da visita.
-// Antes, qualquer pessoa que tivesse passado pelo funil criava conta sozinha
-// ao abrir a plataforma — tendo pago ou não. Hoje a criação acontece em um
-// lugar só (src/app/api/perfectpay/route.ts) e `pago` é o portão.
+// `pago` é o portão: sem ele nenhuma porta abre, nem com senha certa.
 //
-// O campo que importa mais continua sendo `criadoEm`: é a âncora do prazo de
-// liberação, e por isso ele nunca é reescrito depois.
+// O login é telefone (ou e-mail) + SENHA. O código de 6 dígitos que vai no
+// e-mail de entrega deixou de ser a credencial de entrada: ele serve para o
+// primeiro acesso (criar a senha) e para recuperar a senha esquecida.
+//
+// `criadoEm` continua sendo o campo mais delicado: é a âncora do prazo de
+// liberação e nenhum caminho daqui o reescreve.
 
-import { randomUUID } from "node:crypto";
+import { Prisma } from "@/generated/prisma/client";
+import type { Conta as LinhaConta } from "@/generated/prisma/client";
 import { LEAD_KEY_PREFIX, SESSAO_DIAS } from "./config";
-import { db, paraEpochMs } from "./db";
+import { ehDuplicado, prisma } from "./db";
 import { conectar as conectarRedis, redisConfigurado } from "./redis";
+import { conferirSenha, conferirSenhaFalsa, gerarHashSenha, gerarToken, sha256 } from "./senha";
 
 export interface Conta {
   /** Telefone do comprador, só dígitos. É a chave da conta e o login. */
   telefone: string;
-  /** E-mail do comprador, vindo do checkout. Destino do acesso. */
+  /** E-mail do comprador, vindo do checkout. Também serve de login. */
   email: string;
   /** Nome do comprador, como está na PerfectPay. */
   comprador: string;
@@ -28,23 +32,20 @@ export interface Conta {
   /** Telefone do ALVO — o número consultado, exibido no dossiê. */
   alvoTelefone: string;
 
-  /** Código de acesso de 6 dígitos, mostrado na primeira entrada. */
+  /** Código de 6 dígitos: primeiro acesso e recuperação de senha. */
   codigo: string;
   /** Epoch ms da PRIMEIRA entrada. Âncora do prazo — nunca é reescrito. */
   criadoEm: number;
 
+  /** A pessoa já criou a senha? O hash em si nunca sai desta camada. */
+  temSenha: boolean;
+
   /** Venda principal aprovada. Sem isto, nenhuma porta abre. */
   pago: boolean;
-  /** Comprou o upsell 1 (perfis em apps de relacionamento). */
   upsell1: boolean;
-  /** Comprou o upsell 2. */
   upsell2: boolean;
 
-  /**
-   * true só na conta de demonstração do acesso livre local (src/lib/dev.ts).
-   * Nunca é gravada no banco — serve para a página avisar que aquilo não é
-   * uma conta de verdade.
-   */
+  /** true só na conta de demonstração do acesso livre local (src/lib/dev.ts). */
   demo?: boolean;
 }
 
@@ -62,6 +63,11 @@ export function normalizarTelefone(bruto: string): string {
   return d.length === 10 || d.length === 11 ? d : "";
 }
 
+export function normalizarEmail(bruto: string): string {
+  const e = (bruto ?? "").trim().toLowerCase();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254 ? e : "";
+}
+
 /** Código de 6 dígitos, aleatório de verdade (não Math.random). */
 export function gerarCodigo(): string {
   const bytes = new Uint8Array(4);
@@ -70,79 +76,180 @@ export function gerarCodigo(): string {
   return String(n).padStart(6, "0");
 }
 
-/** Uma linha de `plataforma_contas` virando `Conta`. */
-function paraConta(linha: Record<string, unknown>): Conta | null {
-  const criadoEm = paraEpochMs(linha.criado_em_ms);
+/** Uma linha do Prisma virando `Conta` — sem o hash da senha. */
+function paraConta(linha: LinhaConta | null): Conta | null {
+  if (!linha) return null;
+  const criadoEm = linha.criadoEm.getTime();
   // criado_em corrompido destravaria o relatório antes da hora.
   if (!Number.isFinite(criadoEm)) return null;
   return {
-    telefone: String(linha.telefone ?? ""),
-    email: String(linha.email ?? ""),
-    comprador: String(linha.comprador ?? ""),
-    nome: String(linha.nome ?? ""),
-    cidade: String(linha.cidade ?? ""),
-    estado: String(linha.estado ?? ""),
-    alvoTelefone: String(linha.alvo_telefone ?? ""),
-    codigo: String(linha.codigo ?? ""),
+    telefone: linha.telefone,
+    email: linha.email,
+    comprador: linha.comprador,
+    nome: linha.nome,
+    cidade: linha.cidade,
+    estado: linha.estado,
+    alvoTelefone: linha.alvoTelefone,
+    codigo: linha.codigo,
     criadoEm,
-    pago: linha.pago === true,
-    upsell1: linha.upsell1 === true,
-    upsell2: linha.upsell2 === true,
+    temSenha: Boolean(linha.senhaHash),
+    pago: linha.pago,
+    upsell1: linha.upsell1,
+    upsell2: linha.upsell2,
   };
 }
-
-/** Colunas que `paraConta` espera. Em um lugar só para não divergirem. */
-const COLUNAS = `telefone, email, comprador, nome, cidade, estado,
-  alvo_telefone, codigo, pago, upsell1, upsell2,
-  (extract(epoch from criado_em) * 1000)::bigint as criado_em_ms`;
 
 export async function lerConta(telefone: string): Promise<Conta | null> {
   const tel = normalizarTelefone(telefone);
   if (!tel) return null;
-  const sql = await db();
-  const linhas = await sql.query(
-    `select ${COLUNAS} from plataforma_contas where telefone = $1`,
-    [tel]
-  );
-  const linha = linhas[0];
-  return linha ? paraConta(linha) : null;
+  return paraConta(await prisma().conta.findUnique({ where: { telefone: tel } }));
 }
 
 /** Conta pelo `lid` do funil — usada pela entrada automática pós-compra. */
 export async function contaPorLid(lid: string): Promise<Conta | null> {
   const id = (lid ?? "").trim();
   if (!/^[A-Za-z0-9_-]{4,64}$/.test(id)) return null;
-  const sql = await db();
-  const linhas = await sql.query(
-    `select ${COLUNAS} from plataforma_contas
-      where lid = $1 and pago = true
-      order by criado_em desc limit 1`,
-    [id]
+  return paraConta(
+    await prisma().conta.findFirst({
+      where: { lid: id, pago: true },
+      orderBy: { criadoEm: "desc" },
+    })
   );
-  const linha = linhas[0];
-  return linha ? paraConta(linha) : null;
 }
 
 /**
  * Conta pelo telefone do ALVO, para a entrada automática pelo cookie.
- *
- * O cookie do funil só conhece o alvo; a conta é indexada pelo comprador.
- * Esta é a ponte entre os dois. Se o mesmo número foi consultado por duas
- * pessoas, devolve a conta paga mais recente — e é por isso que o `lid` é
- * tentado antes: ele é exato.
+ * Se o mesmo número foi consultado por duas pessoas, devolve a conta paga
+ * mais recente — e é por isso que o `lid`, que é exato, é tentado antes.
  */
 export async function contaPorAlvo(telefone: string): Promise<Conta | null> {
   const tel = normalizarTelefone(telefone);
   if (!tel) return null;
-  const sql = await db();
-  const linhas = await sql.query(
-    `select ${COLUNAS} from plataforma_contas
-      where alvo_telefone = $1 and pago = true
-      order by criado_em desc limit 1`,
-    [tel]
+  return paraConta(
+    await prisma().conta.findFirst({
+      where: { alvoTelefone: tel, pago: true },
+      orderBy: { criadoEm: "desc" },
+    })
   );
-  const linha = linhas[0];
-  return linha ? paraConta(linha) : null;
+}
+
+/* ─────────────────────────── login com senha ────────────────────────── */
+
+/**
+ * Confere login (telefone OU e-mail) + senha. Devolve a conta, ou null.
+ *
+ * Null para tudo que dá errado — conta inexistente, senha errada, conta sem
+ * senha criada, pagamento não aprovado — e sempre gastando o tempo de um
+ * PBKDF2, para nem a mensagem nem o tempo de resposta entregarem quais
+ * números ou e-mails têm conta aqui.
+ */
+export async function autenticar(login: string, senha: string): Promise<Conta | null> {
+  const tel = normalizarTelefone(login);
+  const email = tel ? "" : normalizarEmail(login);
+
+  const candidatas = tel
+    ? await prisma().conta.findMany({ where: { telefone: tel } })
+    : email
+      ? // O e-mail não é único: a mesma pessoa pode ter comprado com dois
+        // telefones. Vale a conta cuja senha bater.
+        await prisma().conta.findMany({ where: { email }, take: 5 })
+      : [];
+
+  let achou: LinhaConta | null = null;
+  for (const c of candidatas) {
+    if (c.senhaHash && (await conferirSenha(senha, c.senhaHash)) && !achou) achou = c;
+  }
+  if (!candidatas.some((c) => c.senhaHash)) await conferirSenhaFalsa(senha);
+
+  return achou?.pago ? paraConta(achou) : null;
+}
+
+/**
+ * Primeiro acesso / recuperação: telefone + código de 6 dígitos.
+ * Devolve a conta se o código confere e a venda está aprovada.
+ */
+export async function conferirCodigo(telefone: string, codigo: string): Promise<Conta | null> {
+  const tel = normalizarTelefone(telefone);
+  const cod = apenasDigitos(codigo);
+  if (!tel || cod.length !== 6) return null;
+  const linha = await prisma().conta.findUnique({ where: { telefone: tel } });
+  if (!linha || !linha.pago) return null;
+  // Comparação em tempo constante, mesmo sendo só 6 dígitos.
+  let dif = linha.codigo.length ^ cod.length;
+  for (let i = 0; i < cod.length; i++) dif |= (linha.codigo.charCodeAt(i) || 0) ^ cod.charCodeAt(i);
+  return dif === 0 ? paraConta(linha) : null;
+}
+
+/**
+ * Grava a senha nova e derruba as OUTRAS sessões da conta.
+ *
+ * Trocar a senha sem encerrar as sessões abertas seria teatro: quem tivesse
+ * entrado com a senha antiga continuaria dentro. `manterSessao` é a sessão
+ * de quem está trocando, que continua valendo.
+ */
+export async function definirSenha(
+  telefone: string,
+  senha: string,
+  manterSessao?: string
+): Promise<void> {
+  const tel = normalizarTelefone(telefone);
+  if (!tel) throw new Error("telefone inválido");
+  const db = prisma();
+  await db.conta.update({
+    where: { telefone: tel },
+    data: { senhaHash: await gerarHashSenha(senha), senhaDefinidaEm: new Date() },
+  });
+  const manter = manterSessao ? await sha256(manterSessao) : undefined;
+  await db.sessao.deleteMany({
+    where: { telefone: tel, ...(manter ? { tokenHash: { not: manter } } : {}) },
+  });
+}
+
+/** Confere a senha atual de uma conta (para trocar de senha logado). */
+export async function senhaConfere(telefone: string, senha: string): Promise<boolean> {
+  const tel = normalizarTelefone(telefone);
+  if (!tel) return false;
+  const linha = await prisma().conta.findUnique({
+    where: { telefone: tel },
+    select: { senhaHash: true },
+  });
+  if (!linha?.senhaHash) return conferirSenhaFalsa(senha);
+  return conferirSenha(senha, linha.senhaHash);
+}
+
+/* ──────────────────────── limite de tentativas ──────────────────────── */
+
+const JANELA_MS = 15 * 60 * 1000;
+
+/**
+ * Quantas tentativas erradas cada chave tem direito por janela de 15 min.
+ * `conta:` é por telefone/e-mail (protege uma conta de força bruta vinda de
+ * vários IPs); `ip:` é por origem (protege contra varrer muitas contas).
+ */
+const LIMITES: Record<string, number> = { conta: 8, ip: 40 };
+
+export async function bloqueado(chaves: string[]): Promise<boolean> {
+  const desde = new Date(Date.now() - JANELA_MS);
+  const contagens = await Promise.all(
+    chaves.map((chave) =>
+      prisma().tentativa.count({ where: { chave, criadaEm: { gt: desde } } })
+    )
+  );
+  return chaves.some((chave, i) => contagens[i] >= (LIMITES[chave.split(":")[0]] ?? 10));
+}
+
+export async function registrarFalha(chaves: string[]): Promise<void> {
+  const db = prisma();
+  await db.tentativa.createMany({ data: chaves.map((chave) => ({ chave })) });
+  // Varre o que já saiu da janela. Não precisa esperar.
+  db.tentativa
+    .deleteMany({ where: { criadaEm: { lt: new Date(Date.now() - JANELA_MS) } } })
+    .catch((erro) => console.error("[tentativas] limpeza falhou:", erro));
+}
+
+/** Acertou: zera o contador daquela conta (o do IP continua). */
+export async function limparFalhas(chave: string): Promise<void> {
+  await prisma().tentativa.deleteMany({ where: { chave } });
 }
 
 /* ─────────────────────── criação pelo postback ──────────────────────── */
@@ -168,10 +275,9 @@ export interface DadosVenda {
 /**
  * Cria ou atualiza a conta a partir de uma venda aprovada.
  *
- * As três flags são aditivas: o upsell chega em um postback separado, depois
- * do principal, e não pode apagar o que já estava lá. `criado_em`, o código
- * e os dados do alvo também nunca são sobrescritos por um postback
- * posterior — senão a compra do upsell reiniciaria o prazo de 7 dias.
+ * As três flags são aditivas: o upsell chega em um postback separado e não
+ * pode apagar o que já estava lá. `criado_em`, o código, a senha e os dados
+ * do alvo nunca são sobrescritos por um postback posterior.
  */
 export async function registrarVenda(
   dados: DadosVenda
@@ -179,83 +285,61 @@ export async function registrarVenda(
   const tel = normalizarTelefone(dados.telefone);
   if (!tel) return null;
 
-  const sql = await db();
-  const existente = await lerConta(tel);
+  const db = prisma();
+  const campos = {
+    email: (dados.email ?? "").trim().toLowerCase(),
+    comprador: (dados.comprador ?? "").trim(),
+    nome: (dados.alvoNome ?? "").trim(),
+    cidade: (dados.cidade ?? "").trim(),
+    estado: (dados.estado ?? "").trim(),
+    alvoTelefone: normalizarTelefone(dados.alvoTelefone ?? ""),
+  };
 
-  if (!existente) {
-    const criadas = await sql.query(
-      `insert into plataforma_contas
-         (telefone, email, comprador, nome, cidade, estado, alvo_telefone,
-          codigo, pago, upsell1, upsell2, venda_code, lid)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
-       on conflict (telefone) do nothing
-       returning ${COLUNAS}`,
-      [
-        tel,
-        (dados.email ?? "").trim().toLowerCase(),
-        (dados.comprador ?? "").trim(),
-        (dados.alvoNome ?? "").trim(),
-        (dados.cidade ?? "").trim(),
-        (dados.estado ?? "").trim(),
-        normalizarTelefone(dados.alvoTelefone ?? ""),
-        gerarCodigo(),
-        dados.principal === true,
-        dados.upsell1 === true,
-        dados.upsell2 === true,
-        dados.vendaCode ?? null,
-        dados.lid ?? null,
-      ]
-    );
-    if (criadas[0]) {
-      const conta = paraConta(criadas[0]);
-      if (conta) return { conta, nova: true };
-    }
+  try {
+    const criada = await db.conta.create({
+      data: {
+        telefone: tel,
+        ...campos,
+        codigo: gerarCodigo(),
+        pago: dados.principal === true,
+        upsell1: dados.upsell1 === true,
+        upsell2: dados.upsell2 === true,
+        vendaCode: dados.vendaCode ?? null,
+        lid: dados.lid ?? null,
+      },
+    });
+    const conta = paraConta(criada);
+    if (conta) return { conta, nova: true };
+  } catch (erro) {
+    // Já existia (ou duas entregas chegaram juntas): cai na soma abaixo.
+    if (!ehDuplicado(erro)) throw erro;
   }
 
-  // Já existia (ou duas entregas chegaram juntas). Soma o que veio: flags
-  // com OR, campos de texto só se estiverem vazios.
-  const atualizadas = await sql.query(
-    `update plataforma_contas set
-       email         = case when email         = '' then $2 else email         end,
-       comprador     = case when comprador     = '' then $3 else comprador     end,
-       nome          = case when nome          = '' then $4 else nome          end,
-       cidade        = case when cidade        = '' then $5 else cidade        end,
-       estado        = case when estado        = '' then $6 else estado        end,
-       alvo_telefone = case when alvo_telefone = '' then $7 else alvo_telefone end,
-       lid           = coalesce(lid, $8),
-       venda_code    = coalesce(venda_code, $9),
-       pago    = pago    or $10,
-       upsell1 = upsell1 or $11,
-       upsell2 = upsell2 or $12
-     where telefone = $1
-     returning ${COLUNAS}`,
-    [
-      tel,
-      (dados.email ?? "").trim().toLowerCase(),
-      (dados.comprador ?? "").trim(),
-      (dados.alvoNome ?? "").trim(),
-      (dados.cidade ?? "").trim(),
-      (dados.estado ?? "").trim(),
-      normalizarTelefone(dados.alvoTelefone ?? ""),
-      dados.lid ?? null,
-      dados.vendaCode ?? null,
-      dados.principal === true,
-      dados.upsell1 === true,
-      dados.upsell2 === true,
-    ]
-  );
+  // Uma instrução só, para ser atômica sem transação (o adapter HTTP do Neon
+  // não tem): flags com OR, textos só preenchem o que estava vazio.
+  const atualizadas = await db.$executeRaw(Prisma.sql`
+    update plataforma_contas set
+      email         = case when email         = '' then ${campos.email}        else email         end,
+      comprador     = case when comprador     = '' then ${campos.comprador}    else comprador     end,
+      nome          = case when nome          = '' then ${campos.nome}         else nome          end,
+      cidade        = case when cidade        = '' then ${campos.cidade}       else cidade        end,
+      estado        = case when estado        = '' then ${campos.estado}       else estado        end,
+      alvo_telefone = case when alvo_telefone = '' then ${campos.alvoTelefone} else alvo_telefone end,
+      lid        = coalesce(lid, ${dados.lid ?? null}),
+      venda_code = coalesce(venda_code, ${dados.vendaCode ?? null}),
+      pago    = pago    or ${dados.principal === true},
+      upsell1 = upsell1 or ${dados.upsell1 === true},
+      upsell2 = upsell2 or ${dados.upsell2 === true}
+    where telefone = ${tel}`);
+  if (!atualizadas) return null;
 
-  const linha = atualizadas[0];
-  if (!linha) return null;
-  const conta = paraConta(linha);
+  const conta = await lerConta(tel);
   return conta ? { conta, nova: false } : null;
 }
 
 /**
  * Tira o acesso de uma venda estornada, devolvida ou com chargeback.
- *
- * Só derruba o que aquela venda pagou: um estorno do upsell não pode fechar
- * o relatório principal.
+ * Só derruba o que aquela venda pagou.
  */
 export async function revogarVenda(
   telefone: string,
@@ -263,28 +347,16 @@ export async function revogarVenda(
 ): Promise<void> {
   const tel = normalizarTelefone(telefone);
   if (!tel) return;
-  const coluna =
-    alvo === "principal" ? "pago" : alvo === "upsell1" ? "upsell1" : "upsell2";
-  const sql = await db();
-  await sql.query(
-    `update plataforma_contas set ${coluna} = false where telefone = $1`,
-    [tel]
-  );
-  // Fechar o acesso sem encerrar as sessões abertas seria teatro.
+  const db = prisma();
+  await db.conta.updateMany({ where: { telefone: tel }, data: { [alvo === "principal" ? "pago" : alvo]: false } });
   if (alvo === "principal") {
-    await sql.query(`delete from plataforma_sessoes where telefone = $1`, [tel]);
+    await db.sessao.deleteMany({ where: { telefone: tel } });
   }
 }
 
 /* ───────────────────────── registro de venda ────────────────────────── */
 
-/**
- * Guarda o postback cru e diz se ele é novo.
- *
- * A PerfectPay reentrega o mesmo evento, então a chave é (code, status):
- * repetição devolve `false` e o processamento para ali; uma transição de
- * status da mesma venda é um registro novo e segue.
- */
+/** Guarda o postback cru e diz se ele é novo (chave: code + status). */
 export async function registrarPostback(dados: {
   code: string;
   status: number;
@@ -295,66 +367,67 @@ export async function registrarPostback(dados: {
   assinatura?: string | null;
   payload: unknown;
 }): Promise<boolean> {
-  const sql = await db();
-  const linhas = await sql.query(
-    `insert into plataforma_vendas
-       (code, status, telefone, email, produto_code, assinatura, payload)
-     values ($1, $2, $3, $4, $5, $6, $7)
-     on conflict (code, status) do nothing
-     returning code`,
-    [
-      dados.code,
-      dados.status,
-      dados.telefone ?? null,
-      dados.email ?? null,
-      dados.produtoCode ?? null,
-      dados.assinatura ?? null,
-      JSON.stringify(dados.payload ?? {}),
-    ]
-  );
-  return linhas.length > 0;
+  try {
+    await prisma().venda.create({
+      data: {
+        code: dados.code,
+        status: dados.status,
+        telefone: dados.telefone || null,
+        email: dados.email || null,
+        produtoCode: dados.produtoCode || null,
+        assinatura: dados.assinatura ?? null,
+        payload: (dados.payload ?? {}) as Prisma.InputJsonValue,
+      },
+    });
+    return true;
+  } catch (erro) {
+    if (ehDuplicado(erro)) return false;
+    throw erro;
+  }
 }
 
 /* ───────────────────────────── sessões ──────────────────────────────── */
 
+const TOKEN_SESSAO = /^[a-f0-9]{64}$/;
+
+/**
+ * Abre uma sessão e devolve o token para o cookie.
+ * No banco fica só o SHA-256 do token.
+ */
 export async function criarSessao(telefone: string): Promise<string> {
   const tel = normalizarTelefone(telefone);
   if (!tel) throw new Error("telefone inválido");
-  const token = randomUUID().replace(/-/g, "");
-  const sql = await db();
-  await sql.query(
-    `insert into plataforma_sessoes (token, telefone, expira_em)
-     values ($1, $2, now() + ($3 || ' days')::interval)`,
-    [token, tel, String(SESSAO_DIAS)]
-  );
-  // Postgres não tem TTL. O login é raro e já está pagando uma ida ao banco,
-  // então é o lugar certo para varrer o que venceu.
-  sql
-    .query(`delete from plataforma_sessoes where expira_em < now()`)
+  const token = gerarToken();
+  const db = prisma();
+  await db.sessao.create({
+    data: {
+      tokenHash: await sha256(token),
+      telefone: tel,
+      expiraEm: new Date(Date.now() + SESSAO_DIAS * 86_400_000),
+    },
+  });
+  // Postgres não tem TTL; o login é o lugar certo para varrer as vencidas.
+  db.sessao
+    .deleteMany({ where: { expiraEm: { lt: new Date() } } })
     .catch((erro) => console.error("[sessao] limpeza falhou:", erro));
   return token;
 }
 
 export async function contaDaSessao(token: string): Promise<Conta | null> {
   const limpo = (token ?? "").trim();
-  if (!/^[a-f0-9]{32}$/.test(limpo)) return null;
-  const sql = await db();
-  const linhas = await sql.query(
-    `select ${COLUNAS}
-       from plataforma_sessoes s
-       join plataforma_contas c using (telefone)
-      where s.token = $1 and s.expira_em > now() and c.pago = true`,
-    [limpo]
-  );
-  const linha = linhas[0];
-  return linha ? paraConta(linha) : null;
+  if (!TOKEN_SESSAO.test(limpo)) return null;
+  const sessao = await prisma().sessao.findUnique({
+    where: { tokenHash: await sha256(limpo) },
+    include: { conta: true },
+  });
+  if (!sessao || sessao.expiraEm.getTime() <= Date.now() || !sessao.conta.pago) return null;
+  return paraConta(sessao.conta);
 }
 
 export async function encerrarSessao(token: string): Promise<void> {
   const limpo = (token ?? "").trim();
-  if (!/^[a-f0-9]{32}$/.test(limpo)) return;
-  const sql = await db();
-  await sql.query(`delete from plataforma_sessoes where token = $1`, [limpo]);
+  if (!TOKEN_SESSAO.test(limpo)) return;
+  await prisma().sessao.deleteMany({ where: { tokenHash: await sha256(limpo) } });
 }
 
 /* ──────────────────────── link mágico do e-mail ─────────────────────── */
@@ -363,38 +436,27 @@ export async function encerrarSessao(token: string): Promise<void> {
 export async function criarLinkAcesso(telefone: string): Promise<string> {
   const tel = normalizarTelefone(telefone);
   if (!tel) throw new Error("telefone inválido");
-  const token = randomUUID().replace(/-/g, "") + randomUUID().replace(/-/g, "");
-  const sql = await db();
-  await sql.query(
-    `insert into plataforma_acessos (token, telefone, expira_em)
-     values ($1, $2, now() + interval '30 days')`,
-    [token, tel]
-  );
+  const token = gerarToken();
+  await prisma().acesso.create({
+    data: { token, telefone: tel, expiraEm: new Date(Date.now() + 30 * 86_400_000) },
+  });
   return token;
 }
 
 /**
- * Troca o token do link por uma conta.
- *
- * Marca `usado_em` no primeiro uso, mas continua aceitando até expirar: o
- * mesmo e-mail é reaberto em outro aparelho o tempo todo, e invalidar no
- * primeiro clique transformaria o link de entrega em link de saída.
+ * Troca o token do link por uma conta. Marca `usado_em` no primeiro uso,
+ * mas continua aceitando até expirar (o e-mail é reaberto em outro aparelho).
  */
 export async function contaPorLinkAcesso(token: string): Promise<Conta | null> {
   const limpo = (token ?? "").trim();
   if (!/^[a-f0-9]{64}$/.test(limpo)) return null;
-  const sql = await db();
-  const linhas = await sql.query(
-    `update plataforma_acessos
-        set usado_em = coalesce(usado_em, now())
-      where token = $1 and expira_em > now()
-      returning telefone`,
-    [limpo]
-  );
-  const tel = linhas[0]?.telefone;
-  if (!tel) return null;
-  const conta = await lerConta(String(tel));
-  return conta?.pago ? conta : null;
+  const db = prisma();
+  const acesso = await db.acesso.findUnique({ where: { token: limpo }, include: { conta: true } });
+  if (!acesso || acesso.expiraEm.getTime() <= Date.now()) return null;
+  if (!acesso.usadoEm) {
+    await db.acesso.update({ where: { token: limpo }, data: { usadoEm: new Date() } });
+  }
+  return acesso.conta.pago ? paraConta(acesso.conta) : null;
 }
 
 /* ─────────────────── retrato deixado pelo funil ─────────────────────── */
@@ -406,13 +468,7 @@ export interface RetratoLead {
   estado: string;
 }
 
-/**
- * Lê o retrato que o funil gravou sob `upsell:lead:<lid>`.
- *
- * Continua no Redis porque quem escreve é o funil, outro projeto. É só
- * leitura, é opcional e tem TTL de 6 horas lá — o que cobre a janela entre o
- * checkout e o postback, que é quando isto é consultado.
- */
+/** Lê o retrato que o funil gravou sob `upsell:lead:<lid>` (Redis, opcional). */
 export async function retratoPorLid(lid: string): Promise<RetratoLead | null> {
   const id = (lid ?? "").trim();
   if (!/^[A-Za-z0-9_-]{4,64}$/.test(id)) return null;

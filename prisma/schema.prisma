@@ -1,0 +1,118 @@
+// Esquema da plataforma (Postgres / Neon), via Prisma.
+//
+// Substitui o antigo src/lib/esquema.ts. Os nomes de tabela e coluna do banco
+// continuam os mesmos (@@map / @map), então as consultas manuais e os scripts
+// antigos que olham `plataforma_*` seguem fazendo sentido.
+//
+// Mudanças:
+//   • `senha_hash` / `senha_definida_em` — login real com senha.
+//   • `plataforma_tentativas` — trava força bruta no login e no primeiro acesso.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  // Sem binário nativo: o compilador de queries é WASM e roda igual no
+  // `next dev` (Node) e no Worker da Cloudflare.
+  runtime  = "cloudflare"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// A conta é do COMPRADOR. Nasce do postback da PerfectPay (ou do
+/// `npm run liberar`), nunca de uma visita.
+model Conta {
+  /// Telefone do comprador, só dígitos (10 ou 11). Chave e login.
+  telefone     String   @id
+  /// E-mail do checkout. Também serve de login.
+  email        String   @default("")
+  comprador    String   @default("")
+
+  // Dados do ALVO — assunto do dossiê, não identidade.
+  nome         String   @default("")
+  cidade       String   @default("")
+  estado       String   @default("")
+  alvoTelefone String   @default("") @map("alvo_telefone")
+
+  /// Código de 6 dígitos enviado no e-mail. Agora serve para o PRIMEIRO
+  /// ACESSO (criar a senha) e para recuperar a senha — não para entrar.
+  codigo       String
+
+  /// Hash PBKDF2 da senha (src/lib/senha.ts). Null = ainda não criou senha.
+  senhaHash       String?   @map("senha_hash")
+  senhaDefinidaEm DateTime? @map("senha_definida_em") @db.Timestamptz(6)
+
+  /// Âncora do prazo de 7 dias. Gravado uma vez, nunca reescrito.
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+
+  pago         Boolean  @default(false)
+  upsell1      Boolean  @default(false)
+  upsell2      Boolean  @default(false)
+  vendaCode    String?  @map("venda_code")
+  lid          String?
+
+  sessoes      Sessao[]
+  acessos      Acesso[]
+
+  @@index([email])
+  @@index([alvoTelefone])
+  @@index([lid])
+  @@map("plataforma_contas")
+}
+
+/// Sessão de navegador. O token vai no cookie httpOnly; aqui fica só o
+/// SHA-256 dele, para um vazamento do banco não virar sessões válidas.
+model Sessao {
+  tokenHash String   @id @map("token_hash")
+  telefone  String
+  criadaEm  DateTime @default(now()) @map("criada_em") @db.Timestamptz(6)
+  expiraEm  DateTime @map("expira_em") @db.Timestamptz(6)
+  conta     Conta    @relation(fields: [telefone], references: [telefone], onDelete: Cascade)
+
+  @@index([telefone])
+  @@index([expiraEm])
+  @@map("plataforma_sessoes")
+}
+
+/// Link mágico do e-mail de entrega (/e/<token>). Vale 30 dias.
+model Acesso {
+  token     String    @id
+  telefone  String
+  criadoEm  DateTime  @default(now()) @map("criado_em") @db.Timestamptz(6)
+  expiraEm  DateTime  @map("expira_em") @db.Timestamptz(6)
+  usadoEm   DateTime? @map("usado_em") @db.Timestamptz(6)
+  conta     Conta     @relation(fields: [telefone], references: [telefone], onDelete: Cascade)
+
+  @@index([telefone])
+  @@map("plataforma_acessos")
+}
+
+/// Postback cru da PerfectPay. Chave (code, status): repetição é ignorada,
+/// transição de status passa.
+model Venda {
+  code        String
+  status      Int
+  telefone    String?
+  email       String?
+  produtoCode String?  @map("produto_code")
+  assinatura  String?
+  recebidoEm  DateTime @default(now()) @map("recebido_em") @db.Timestamptz(6)
+  payload     Json
+
+  @@id([code, status])
+  @@index([recebidoEm(sort: Desc)])
+  @@index([produtoCode])
+  @@map("plataforma_vendas")
+}
+
+/// Tentativas que falharam (login, primeiro acesso, troca de senha), para
+/// limitar força bruta por chave (telefone/e-mail) e por IP.
+model Tentativa {
+  id       BigInt   @id @default(autoincrement())
+  chave    String
+  criadaEm DateTime @default(now()) @map("criada_em") @db.Timestamptz(6)
+
+  @@index([chave, criadaEm])
+  @@map("plataforma_tentativas")
+}

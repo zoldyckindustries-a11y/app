@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.open-next/
+.wrangler/
+out/
+
+# segredos — nunca versionar
+.env
+.env*.local
+.dev.vars*
+!.env.example
+
+# client do Prisma gerado (npm run db:generate)
+src/generated/
+!.dev.vars.example

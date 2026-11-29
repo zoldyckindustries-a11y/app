@@ -20,7 +20,7 @@
 
 import { build } from "esbuild";
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { neon } from "@neondatabase/serverless";
 
@@ -37,12 +37,34 @@ const cache = join(process.cwd(), "node_modules", ".cache", "plataforma");
 mkdirSync(cache, { recursive: true });
 const saida = join(cache, "lib.mjs");
 
+// O client do Prisma (runtime "cloudflare") importa o compilador de queries
+// como `.wasm?module`, sintaxe do wrangler. Aqui, no Node, o plugin troca esse
+// import por um WebAssembly.Module lido do disco — o mesmo que o
+// scripts/wasm-module-loader.cjs faz no `next dev`.
+const wasmModulo = {
+  name: "wasm-module",
+  setup(b) {
+    b.onResolve({ filter: /\.wasm\?module$/ }, (a) => ({
+      path: resolve(a.resolveDir, a.path.replace(/\?module$/, "")),
+      namespace: "wasm-module",
+    }));
+    b.onLoad({ filter: /.*/, namespace: "wasm-module" }, (a) => ({
+      contents:
+        `import { readFileSync } from "node:fs";
+` +
+        `export default new WebAssembly.Module(readFileSync(${JSON.stringify(a.path)}));`,
+      loader: "js",
+    }));
+  },
+};
+
 await build({
   entryPoints: [join(process.cwd(), "scripts", "lib-entrada.ts")],
   bundle: true,
   format: "esm",
   platform: "node",
-  external: ["redis", "@neondatabase/serverless"],
+  external: ["redis", "@neondatabase/serverless", "@prisma/*"],
+  plugins: [wasmModulo],
   outfile: saida,
   logLevel: "warning",
 });
@@ -160,7 +182,8 @@ if (!resultado) {
 
 const { conta, nova } = resultado;
 console.log(`${nova ? "Conta criada" : "Conta atualizada"}: ${conta.telefone}`);
-console.log(`  código de acesso : ${conta.codigo}`);
+console.log(`  código (senha)   : ${conta.codigo}  ← cria/recupera a senha em /criar-senha`);
+console.log(`  senha criada     : ${conta.temSenha ? "sim" : "não"}`);
 console.log(`  principal        : ${conta.pago ? "sim" : "NÃO"}`);
 console.log(`  upsell 1         : ${conta.upsell1 ? "sim" : "não"}`);
 console.log(`  upsell 2         : ${conta.upsell2 ? "sim" : "não"}`);

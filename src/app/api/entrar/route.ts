@@ -1,13 +1,21 @@
 import { NextResponse } from "next/server";
 import { COOKIE_SESSAO } from "@/lib/config";
-import { criarSessao, lerConta, normalizarTelefone } from "@/lib/conta";
+import {
+  autenticar,
+  bloqueado,
+  criarSessao,
+  limparFalhas,
+  normalizarEmail,
+  normalizarTelefone,
+  registrarFalha,
+} from "@/lib/conta";
 import { bancoConfigurado } from "@/lib/db";
-import { opcoesCookieSessao } from "@/lib/sessao";
+import { ipDaRequisicao, opcoesCookieSessao } from "@/lib/sessao";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Entrada manual: telefone + código de acesso. */
+/** Login: telefone ou e-mail + senha. */
 export async function POST(req: Request) {
   if (!bancoConfigurado()) {
     return NextResponse.json(
@@ -16,45 +24,56 @@ export async function POST(req: Request) {
     );
   }
 
-  let corpo: { telefone?: string; codigo?: string };
+  let corpo: { login?: string; senha?: string };
   try {
     corpo = await req.json();
   } catch {
     return NextResponse.json({ erro: "Requisição inválida." }, { status: 400 });
   }
 
-  const telefone = normalizarTelefone(corpo.telefone ?? "");
-  const codigo = (corpo.codigo ?? "").replace(/\D/g, "");
+  const bruto = String(corpo.login ?? "").trim();
+  const senha = String(corpo.senha ?? "");
+  const login = normalizarTelefone(bruto) || normalizarEmail(bruto);
 
-  if (!telefone) {
+  if (!login) {
     return NextResponse.json(
-      { erro: "Digite o telefone com DDD, do jeito que você informou na consulta." },
+      { erro: "Digite o telefone com DDD ou o e-mail da compra." },
       { status: 400 }
     );
   }
-  if (codigo.length !== 6) {
-    return NextResponse.json(
-      { erro: "O código de acesso tem 6 dígitos." },
-      { status: 400 }
-    );
+  if (!senha) {
+    return NextResponse.json({ erro: "Digite sua senha." }, { status: 400 });
   }
+
+  const chaves = [`conta:${login}`, `ip:${ipDaRequisicao(req)}`];
 
   try {
-    const conta = await lerConta(telefone);
-    // Mensagem única para telefone inexistente, código errado e conta sem
-    // pagamento aprovado: dizer qual dos três falhou entregaria quais
-    // números têm conta aqui, e se aquela venda foi aprovada.
-    if (!conta || conta.codigo !== codigo || !conta.pago) {
+    if (await bloqueado(chaves)) {
       return NextResponse.json(
-        { erro: "Telefone ou código não confere." },
+        { erro: "Muitas tentativas. Espere 15 minutos e tente de novo." },
+        { status: 429 }
+      );
+    }
+
+    const conta = await autenticar(login, senha);
+    // Mensagem única para conta inexistente, senha errada, conta sem senha e
+    // venda não aprovada — distinguir entregaria quem tem conta aqui.
+    if (!conta) {
+      await registrarFalha(chaves);
+      return NextResponse.json(
+        { erro: "Login ou senha não confere. Se é seu primeiro acesso, crie sua senha." },
         { status: 401 }
       );
     }
 
+    await limparFalhas(chaves[0]);
     const token = await criarSessao(conta.telefone);
-    const seguro = new URL(req.url).protocol === "https:";
     const resposta = NextResponse.json({ ok: true });
-    resposta.cookies.set(COOKIE_SESSAO, token, opcoesCookieSessao(seguro));
+    resposta.cookies.set(
+      COOKIE_SESSAO,
+      token,
+      opcoesCookieSessao(new URL(req.url).protocol === "https:")
+    );
     return resposta;
   } catch (erro) {
     console.error("[entrar] falha:", erro);

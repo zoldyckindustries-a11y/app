@@ -13,9 +13,10 @@ const AVISOS: Record<string, string> = {
   // abriu em outro aparelho. Por isso ela aponta o e-mail, que resolve os
   // dois sem passar pelo suporte.
   "sem-dados":
-    "Não consegui identificar você automaticamente. Se você acabou de comprar, o acesso chega no e-mail do pagamento em alguns minutos — ou entre abaixo com o telefone da compra.",
+    "Não consegui identificar você automaticamente. Se você acabou de comprar, o acesso chega no e-mail do pagamento em alguns minutos — ou entre abaixo.",
   "link-expirado":
-    "Esse link de acesso expirou. Entre com o telefone da compra e o seu código de 6 dígitos.",
+    "Esse link de acesso expirou. Entre com sua senha — ou, se ainda não criou uma, use o código de 6 dígitos do e-mail.",
+  "senha-alterada": "Senha alterada. Entre com a senha nova.",
 };
 
 const ERROS: Record<string, string> = {
@@ -51,8 +52,8 @@ export default async function Entrar({
           Entrar no seu relatório
         </h1>
         <p className="mt-2 text-[14px] leading-relaxed text-texto-mute">
-          Use o telefone que você informou no pagamento e o código de 6 dígitos
-          que enviamos no seu e-mail.
+          Use o telefone ou o e-mail que você informou no pagamento, e a sua
+          senha.
         </p>
 
         {erro ? (
@@ -68,9 +69,25 @@ export default async function Entrar({
 
         <FormularioEntrada />
 
-        <p className="mt-8 text-[12px] leading-relaxed text-texto-dim">
-          Perdeu o código? Ele está no e-mail de liberação do relatório. Se não
-          achar, fale com o suporte pelo mesmo canal da compra.
+        <div className="mt-6 rounded-xl border border-base-line bg-base-raise px-4 py-3.5">
+          <p className="text-[13px] font-semibold text-texto">
+            Primeiro acesso ou esqueceu a senha?
+          </p>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-texto-mute">
+            Crie uma senha nova com o código de 6 dígitos que enviamos no e-mail
+            de liberação.
+          </p>
+          <Link
+            href="/criar-senha"
+            className="mt-2.5 inline-block text-[13px] font-semibold text-acento underline-offset-4 hover:underline"
+          >
+            Criar minha senha
+          </Link>
+        </div>
+
+        <p className="mt-6 text-[12px] leading-relaxed text-texto-dim">
+          Não achou o e-mail com o código? Fale com o suporte pelo mesmo canal
+          da compra.
         </p>
 
         <Link

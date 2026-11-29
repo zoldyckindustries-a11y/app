@@ -1,20 +1,20 @@
-// Conexão com o Postgres (Neon).
+// Conexão com o Postgres (Neon) via Prisma.
 //
-// Aqui moram as contas e as sessões desta plataforma — e, o que mais importa,
-// a data de entrada que destrava o relatório. Sem banco a plataforma não tem
-// como saber quem é a pessoa nem há quantos dias ela entrou, então a falha é
-// explícita, não silenciosa.
+// O adapter é o `PrismaNeonHttp`: cada query é uma requisição HTTP ao Neon,
+// sem socket TCP (que o Worker da Cloudflare não tem) e sem conexão
+// pendurada entre requisições. O preço é não haver transação interativa —
+// por isso as operações que precisam ser atômicas (somar flags da venda,
+// trocar senha) são uma instrução só.
 //
-// O driver é o `@neondatabase/serverless`, não o `pg`: a plataforma roda em
-// Cloudflare Workers (`npm run deploy`), onde não existe socket TCP para o
-// `pg` usar. O driver do Neon fala HTTP, funciona igual no `next dev` e no
-// Worker, e por ser stateless não deixa conexão pendurada entre requisições
-// — que é o que estouraria o limite do pooler.
+// O tipo do client vem do código gerado em src/generated/prisma
+// (`npm run db:generate`, que também roda sozinho no `npm install`).
+//
+// Só servidor: nada daqui pode ir para o navegador. A DATABASE_URL tem a
+// senha do banco, e ela não leva o prefixo NEXT_PUBLIC_ justamente para o
+// Next nunca embuti-la no JavaScript do cliente.
 
-import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
-import { ESQUEMA } from "./esquema";
-
-const DATABASE_URL = process.env.DATABASE_URL ?? "";
+import { PrismaNeonHttp } from "@prisma/adapter-neon";
+import { PrismaClient } from "@/generated/prisma/client";
 
 export class SemBanco extends Error {
   constructor() {
@@ -24,60 +24,36 @@ export class SemBanco extends Error {
 }
 
 export function bancoConfigurado(): boolean {
-  return Boolean(DATABASE_URL);
+  return Boolean(process.env.DATABASE_URL);
 }
 
-let cliente: NeonQueryFunction<false, false> | null = null;
-
-/** O `sql` tagged template. Cada chamada é uma requisição HTTP ao Neon. */
-export function conectar(): NeonQueryFunction<false, false> {
-  if (!DATABASE_URL) throw new SemBanco();
-  if (!cliente) cliente = neon(DATABASE_URL);
-  return cliente;
-}
-
-/* ───────────────────────────── esquema ──────────────────────────────── */
-
-let esquemaPronto: Promise<void> | null = null;
+const global = globalThis as unknown as { __prisma?: PrismaClient };
 
 /**
- * Cria as tabelas se faltarem, uma vez por processo.
+ * O client do Prisma, criado uma vez por processo/isolate.
  *
- * O resultado fica em cache como Promise para duas requisições simultâneas
- * não dispararem o DDL em paralelo. Em caso de erro o cache é limpo, senão
- * uma falha de rede no primeiro acesso condenaria o processo inteiro.
- *
- * `npm run db:init` faz o mesmo pela linha de comando, para quem prefere
- * preparar o banco antes de subir a aplicação.
+ * No `next dev` o módulo é recarregado a cada edição; guardar em globalThis
+ * evita abrir um client novo a cada hot reload.
  */
-export async function garantirEsquema(): Promise<void> {
-  if (!esquemaPronto) {
-    const sql = conectar();
-    esquemaPronto = (async () => {
-      for (const ddl of ESQUEMA) await sql.query(ddl);
-    })().catch((erro) => {
-      esquemaPronto = null;
-      throw erro;
+export function prisma(): PrismaClient {
+  const url = process.env.DATABASE_URL ?? "";
+  if (!url) throw new SemBanco();
+  if (!global.__prisma) {
+    global.__prisma = new PrismaClient({
+      adapter: new PrismaNeonHttp(url, {}),
     });
   }
-  return esquemaPronto;
+  return global.__prisma;
 }
 
-/** `sql` já com as tabelas garantidas. É o que o resto do código usa. */
-export async function db(): Promise<NeonQueryFunction<false, false>> {
-  const sql = conectar();
-  await garantirEsquema();
-  return sql;
+/**
+ * Erro de chave duplicada (unique / primary key).
+ *
+ * O Prisma normalmente devolve P2002, mas com o adapter HTTP do Neon o erro
+ * chega com o código do próprio Postgres, 23505. Aceitar só um dos dois fazia
+ * o postback repetido da PerfectPay virar 500 em vez de `repetido: true`.
+ */
+export function ehDuplicado(erro: unknown): boolean {
+  const code = (erro as { code?: string } | null)?.code;
+  return code === "P2002" || code === "23505";
 }
-
-/** Epoch ms a partir de um `timestamptz` lido como texto/Date/número. */
-export function paraEpochMs(valor: unknown): number {
-  if (typeof valor === "number") return valor;
-  if (valor instanceof Date) return valor.getTime();
-  const n = Number(valor);
-  if (Number.isFinite(n)) return n;
-  const t = Date.parse(String(valor));
-  return Number.isFinite(t) ? t : NaN;
-}
-
-

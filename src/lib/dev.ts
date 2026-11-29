@@ -11,9 +11,9 @@
 // O portão tem duas trancas, porque um bypass de autenticação que escapa para
 // produção é o pior tipo de bug:
 //
-//   • `next dev` (NODE_ENV !== "production")  → ligado, a não ser que você
-//     desligue com PLATAFORMA_ACESSO_LIVRE=0 (útil para testar o formulário
-//     de entrada de verdade).
+//   • `next dev` (NODE_ENV !== "production")  → DESLIGADO por padrão, agora
+//     que existe banco e login de verdade. Ligue com PLATAFORMA_ACESSO_LIVRE=1
+//     para ver o relatório sem conta.
 //   • build de produção (`npm run start`, Worker) → precisa das DUAS coisas:
 //     PLATAFORMA_ACESSO_LIVRE=1 **e** host local (localhost / 127.0.0.1 /
 //     ::1). No domínio publicado o host nunca é local, então mesmo que a
@@ -48,7 +48,7 @@ function hostLocal(host: string): boolean {
  */
 export function acessoLivre(host = ""): boolean {
   if (DESLIGADO_NA_MAO) return false;
-  if (EM_DESENVOLVIMENTO) return true;
+  if (EM_DESENVOLVIMENTO) return LIGADO_NA_MAO;
   return LIGADO_NA_MAO && hostLocal(host);
 }
 
@@ -57,7 +57,7 @@ export function acessoLivre(host = ""): boolean {
  *
  * Zero (o padrão) reproduz o que um cliente novo vê: prévia aberta, resto
  * com cadeado e contagem regressiva correndo. Para ver o relatório inteiro
- * aberto sem esperar, use PLATAFORMA_DEV_DIAS=8 no .env.local.
+ * aberto sem esperar, use PLATAFORMA_DEV_DIAS=8 no .dev.vars.
  */
 const DIAS_ATRAS = (() => {
   const n = Number((process.env.PLATAFORMA_DEV_DIAS ?? "").trim());
@@ -86,6 +86,7 @@ export const CONTA_DEMO: Conta = {
   estado: "SP",
   alvoTelefone: "43998392579",
   codigo: "000000",
+  temSenha: true,
   criadoEm: CRIADO_EM,
   pago: true,
   upsell1: COM_UPSELLS,

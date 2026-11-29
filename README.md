@@ -49,18 +49,34 @@ A chave da conta é o **telefone do comprador**, o que ele digitou no
 checkout: é o único identificador que sempre chega no postback. O alvo
 (`nome`, `alvo_telefone`) é assunto do dossiê, não identidade.
 
-Quatro portas, em ordem de atrito:
+### Login com senha
+
+O login é **telefone ou e-mail + senha** (`/entrar`). A senha nunca vai para o
+banco: fica só o hash PBKDF2-SHA256 com 100.000 iterações e sal aleatório
+(`src/lib/senha.ts`, Web Crypto, que roda igual no Node e no Worker). A sessão
+é um token aleatório no cookie `httpOnly`; no banco fica só o SHA-256 dele.
 
 | Porta | Quando serve |
 |---|---|
 | Redirect pós-compra (`/api/entrada`) | Instantâneo. Casa o cookie/lid do funil com a conta paga |
 | Link mágico (`/e/<token>`) | O e-mail de entrega. Um clique, de qualquer aparelho, 30 dias |
-| Telefone + código de 6 dígitos (`/entrar`) | Permanente. Funciona para sempre, em qualquer lugar |
+| Telefone/e-mail + senha (`/entrar`) | O login de sempre, em qualquer aparelho |
+| Telefone + código de 6 dígitos (`/criar-senha`) | Primeiro acesso em outro aparelho e "esqueci a senha" |
 | `npm run liberar` | Suporte e vendas anteriores ao webhook |
 
-A resposta de erro é a mesma para telefone inexistente, código errado e conta
-sem pagamento aprovado. Distinguir entregaria quais números têm conta aqui e
-quais vendas foram aprovadas.
+Quem entra pelo redirect ou pelo link mágico e ainda não tem senha é levado a
+`/definir-senha` antes de ver o relatório. Com sessão aberta, a mesma página
+troca a senha (pedindo a atual). Trocar ou recuperar a senha encerra as outras
+sessões da conta.
+
+O código de 6 dígitos não é mais credencial de entrada: serve só para criar ou
+recuperar a senha, junto com o telefone da compra.
+
+**Força bruta:** `plataforma_tentativas` conta erros por conta (8 por 15 min) e
+por IP (40 por 15 min); passou disso, a resposta é 429. A mensagem de erro é a
+mesma para conta inexistente, senha errada, conta sem senha e venda não
+aprovada, e o tempo de resposta também (um PBKDF2 roda mesmo sem conta), para
+não entregar quais números ou e-mails têm conta aqui.
 
 ---
 
@@ -145,26 +161,39 @@ e aqui se escreve em conta de cliente.
 
 ## Dados
 
-Contas e sessões em **Postgres** (Neon). O retrato do lead continua no Redis
+Contas e sessões em **Postgres** (Neon), acessado pelo **Prisma 7**
+(`prisma/schema.prisma`). O retrato do lead continua no Redis
 do funil, porque quem escreve ali é outro projeto.
 
 | Onde | O que guarda |
 |---|---|
-| `plataforma_contas` | telefone do comprador (PK), e-mail, dados do alvo, código, `pago`, `upsell1`, `upsell2` e **`criado_em`** |
-| `plataforma_sessoes` | token (PK), telefone, `expira_em` (180 dias) |
+| `plataforma_contas` | telefone do comprador (PK), e-mail, dados do alvo, código, `senha_hash`, `pago`, `upsell1`, `upsell2` e **`criado_em`** |
+| `plataforma_sessoes` | SHA-256 do token (PK), telefone, `expira_em` (180 dias) |
+| `plataforma_tentativas` | erros de login/código, para o limite de tentativas |
 | `plataforma_acessos` | token do link mágico do e-mail, `expira_em` (30 dias) |
 | `plataforma_vendas` | postback cru da PerfectPay, chave `(code, status)` |
 | `upsell:lead:<lid>` (Redis do funil) | retrato gravado pelo funil — só leitura aqui |
 
-O esquema mora em `src/lib/esquema.ts` e é criado sozinho no primeiro acesso
-(`garantirEsquema`, em `src/lib/db.ts`) — ou na mão, com `npm run db:init`.
-Nada de migração para rodar: é tudo `create ... if not exists`.
+O esquema mora em `prisma/schema.prisma`, e as mudanças entram por migration
+(`prisma/migrations`):
 
-O driver é o **`@neondatabase/serverless`**, não o `pg`. A plataforma roda em
-Cloudflare Workers, onde não existe socket TCP para o `pg` usar; o driver do
-Neon fala HTTP, funciona igual no `next dev` e no Worker, e por ser stateless
-não deixa conexão pendurada entre requisições — que é o que estouraria o
-limite do pooler.
+```bash
+npm run db:migrate:dev -- --name minha-mudanca   # cria e aplica (desenvolvimento)
+npm run db:migrate                               # aplica as pendentes (produção)
+npm run db:studio                                # navegar nos dados
+```
+
+O client é gerado em `src/generated/prisma` (fora do git) pelo `postinstall`
+e pelo `build:next`. O gerador usa `runtime = "cloudflare"`: o compilador de
+queries é WASM, importado como `.wasm?module`, que é o único jeito que o
+Worker aceita. O `next.config.js` deixa esse import para o wrangler no build
+de produção, e no `next dev` o `scripts/wasm-module-loader.cjs` lê o mesmo
+arquivo no Node.
+
+O adapter é o `PrismaNeonHttp`: cada query é uma requisição HTTP ao Neon,
+porque o Worker não tem socket TCP, e por ser stateless ele não deixa conexão
+pendurada entre requisições. Ele não tem transação interativa, então o que
+precisa ser atômico (somar as flags da venda) é uma instrução SQL só.
 
 Duas observações sobre o que é obrigatório e o que não é:
 
@@ -177,9 +206,9 @@ Duas observações sobre o que é obrigatório e o que não é:
   que o funil grava em `.zaplens.online` e já traz telefone e nome.
 
 `criado_em` tem DEFAULT e nenhum caminho de UPDATE no código toca nele — é a
-âncora do prazo. O `INSERT ... ON CONFLICT (telefone) DO NOTHING` faz o papel
-do antigo `SET NX`: com duas abas entrando ao mesmo tempo, a primeira cria e
-a segunda relê, em vez de sobrescrever a âncora e o código.
+âncora do prazo. A conta é criada com `create`; se ela já existe (chave
+duplicada), a venda cai no UPDATE que só soma, sem sobrescrever a âncora, o
+código nem a senha.
 
 Postgres não tem TTL, então a sessão guarda `expira_em`: a leitura filtra por
 `expira_em > now()` e o login aproveita a ida ao banco para varrer as
@@ -189,21 +218,31 @@ vencidas.
 
 ## Configuração
 
+**Localmente os segredos ficam em `.dev.vars`, nunca em `.env` ou
+`.env.local`.** O build do OpenNext copia qualquer arquivo `.env*` da pasta
+para dentro do `worker.js`, e foi assim que a senha do banco foi parar no
+bundle publicado. O `.dev.vars` é lido pelo `npm run dev`, pelo Prisma CLI,
+pelo `npm run liberar` e pelo `npm run preview`, mas não entra no build.
+
+```bash
+cp .dev.vars.example .dev.vars   # e preencha
+npm install                      # também gera o client do Prisma
+npm run db:migrate               # cria as tabelas no banco
+npm run dev                      # http://localhost:3002
+```
+
 ```env
 DATABASE_URL=...                 # obrigatório (Neon, connection string -pooler)
+DIRECT_URL=...                   # só local/CI: a mesma sem "-pooler", para as migrations
 PERFECTPAY_CHAVE_URL=...         # obrigatório — segredo na URL do webhook
 PERFECTPAY_PRODUTO_PRINCIPAL=... # código da oferta principal
 PERFECTPAY_PRODUTO_UPSELL1=...   # código do upsell 1
 PERFECTPAY_PRODUTO_UPSELL2=...   # código do upsell 2
 RESEND_API_KEY=...               # opcional — sem ele a conta nasce, só não envia
 EMAIL_REMETENTE=...              # remetente verificado no Resend
-NEXT_PUBLIC_URL_APP=...          # base dos links do e-mail
+URL_APP=...                      # base dos links do e-mail
 REDIS_URL=...                    # opcional, só para o retrato do lead via ?lid=
 NEXT_PUBLIC_URL_VENDAS=...       # destino de quem chega sem ter comprado
-```
-
-```bash
-npm run db:init    # cria as tabelas e confere a conexão
 ```
 
 Em produção, os segredos vão para o Worker:
@@ -238,58 +277,52 @@ npm run deploy:cloudflare  # só publica
 npm run deploy             # os dois
 ```
 
+Antes do primeiro deploy contra um banco novo, aplique as migrations
+(`npm run db:migrate`). Para testar o Worker no runtime da Cloudflare sem
+publicar: `npm run preview` (http://localhost:8787, lê o `.dev.vars`).
+
 `build` é o build do Worker, não só o `next build` — é o que o Workers Builds
 chama por padrão. O `next build` puro ficou em `build:next`, e
 `open-next.config.ts` aponta para ele via `config.buildCommand` para não
 entrar em recursão.
 
-O Worker se chama `plataforma`, e `wrangler.jsonc` declara
+O Worker se chama `app`, e `wrangler.jsonc` declara
 `app.zaplens.online`. O subdomínio importa: é ele que mantém a plataforma sob
 `.zaplens.online` e faz o cookie do funil chegar aqui.
 
 ---
 
-## Rodar localmente sem código de acesso
+## Rodar localmente sem login
 
-Em produção a entrada exige telefone + código (ou o cookie do funil).
-Rodando em **localhost** isso trava: banco vazio, nenhuma conta, e nenhum
-código existe para digitar. Então, só localmente, a plataforma usa uma
-**conta de demonstração** — `/` e `/relatorio` abrem direto, sem login e sem
-`DATABASE_URL`:
+Com banco e login de verdade, `npm run dev` pede login como em produção. Para
+ver o relatório sem conta (e sem banco), ligue a **conta de demonstração** no
+`.dev.vars`:
 
-```bash
-npm run dev          # http://localhost:3002 → relatório, sem pedir nada
+```env
+PLATAFORMA_ACESSO_LIVRE=1   # / e /relatorio abrem direto, sem login
+PLATAFORMA_DEV_DIAS=8       # relatório inteiro aberto (ver seção abaixo)
+PLATAFORMA_DEV_NOME=Maria   # nome exibido no relatório
+PLATAFORMA_DEV_UPSELLS=0    # visão de quem comprou só o principal
 ```
 
 Quem decide é `src/lib/dev.ts`, e o portão tem duas trancas para o bypass não
 escapar para produção:
 
-| Contexto | Abre sem código? |
+| Contexto | Abre sem login? |
 |---|---|
-| `npm run dev` | sim, a não ser que `PLATAFORMA_ACESSO_LIVRE=0` |
+| `npm run dev` | só com `PLATAFORMA_ACESSO_LIVRE=1` |
 | build de produção | só com `PLATAFORMA_ACESSO_LIVRE=1` **e** host local |
 | `app.zaplens.online` | nunca — o host nunca é local |
 
-Ou seja: mesmo que a variável vaze para o deploy, o domínio publicado
-continua pedindo telefone e código.
-
-Ajustes opcionais no `.env.local`:
-
-```env
-PLATAFORMA_ACESSO_LIVRE=0   # desliga e devolve a tela de entrada
-PLATAFORMA_DEV_DIAS=8       # relatório inteiro aberto (ver seção abaixo)
-PLATAFORMA_DEV_NOME=Maria   # nome exibido no relatório
-```
-
-O relatório mostra um aviso de "acesso livre de desenvolvimento" enquanto a
-conta é a de demonstração, e o botão **Sair** é trocado por um selo `Local` —
-não existe sessão para encerrar.
+Para testar o login de verdade localmente, crie uma conta paga com
+`npm run liberar -- --telefone 11999999999 --email voce@x.com` (ele mostra o
+código) e crie a senha em `/criar-senha`.
 
 ---
 
 ## Testar a liberação sem esperar 7 dias
 
-Rodando localmente, basta `PLATAFORMA_DEV_DIAS=8` no `.env.local`: a conta de
+Com a conta de demonstração, basta `PLATAFORMA_DEV_DIAS=8` no `.dev.vars`: a conta de
 demonstração nasce com `criadoEm` já no passado e o relatório aparece inteiro.
 
 Com uma conta real, o prazo é medido a partir de `criado_em` — empurre a data

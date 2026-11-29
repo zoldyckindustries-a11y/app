@@ -14,7 +14,7 @@ export const PRAZO_DIAS = 7;
 
 export const PRAZO_MS = PRAZO_DIAS * 24 * 60 * 60 * 1000;
 
-/** Quanto tempo uma sessão dura antes de pedir telefone e código de novo. */
+/** Quanto tempo uma sessão dura antes de pedir login e senha de novo. */
 export const SESSAO_DIAS = 180;
 
 /** Nome do cookie de sessão. */
@@ -32,7 +32,7 @@ export const COOKIE_PONTE = "upsell_lead";
  * projetos — só leitura aqui.
  *
  * As contas e as sessões desta plataforma não usam Redis: estão no Postgres,
- * nas tabelas `plataforma_contas` e `plataforma_sessoes` (src/lib/esquema.ts).
+ * nas tabelas `plataforma_contas` e `plataforma_sessoes` (prisma/schema.prisma).
  */
 export const LEAD_KEY_PREFIX = "upsell:lead:";
 

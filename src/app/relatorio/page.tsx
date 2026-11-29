@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   CheckCircle2,
@@ -89,9 +90,10 @@ export default async function Relatorio({
 }) {
   const conta = await contaAtual();
   if (!conta) redirect("/entrar");
-
-  const params = await searchParams;
-  const ehNovo = (Array.isArray(params.novo) ? params.novo[0] : params.novo) === "1";
+  // Quem entrou pelo link do e-mail ou pelo redirect pós-compra ainda não
+  // tem senha: cria antes de ver o relatório, para conseguir voltar depois.
+  if (!conta.temSenha && !conta.demo) redirect("/definir-senha");
+  await searchParams;
 
   // Aqui está a regra dos 7 dias. O que volta já vem filtrado: seções ainda
   // fechadas chegam com `conteudo: null`, então o conteúdo bloqueado não é
@@ -203,22 +205,6 @@ export default async function Relatorio({
           <Placar totais={totais} />
         </section>
 
-        {ehNovo ? (
-          <section className="animate-subir mt-3 rounded-2xl border border-zap/30 bg-zap/[0.08] p-4">
-            <div className="flex items-center gap-2 text-zap">
-              <KeyRound className="h-4 w-4" />
-              <p className="text-[13px] font-semibold">Seu código de acesso</p>
-            </div>
-            <p className="mt-2 font-mono text-[30px] font-bold tracking-[0.32em] text-texto">
-              {conta.codigo}
-            </p>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-zap-soft/80">
-              Anote agora. É com ele e o seu telefone que você volta aqui de
-              qualquer aparelho. Ele continua visível no rodapé desta página.
-            </p>
-          </section>
-        ) : null}
-
         {liberacao.completo ? (
           <section className="animate-subir mt-3 flex items-center gap-3 rounded-2xl border border-zap/25 bg-zap/[0.08] p-4">
             <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-zap" />
@@ -292,20 +278,28 @@ export default async function Relatorio({
 
         <footer className="mt-10 border-t border-base-line pt-5">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-base-line bg-base-raise px-3.5 py-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-[10.5px] font-medium uppercase tracking-wider text-texto-dim">
-                Código de acesso
+                Seu login
               </p>
-              <p className="mt-0.5 font-mono text-[16px] font-bold tracking-[0.2em] text-texto-mute">
-                {conta.codigo}
+              <p className="mt-0.5 truncate text-[13.5px] font-semibold text-texto-mute">
+                {conta.email || formatarTelefone(conta.telefone)}
               </p>
             </div>
-            <KeyRound className="h-4 w-4 flex-shrink-0 text-texto-dim" />
+            {conta.demo ? null : (
+              <Link
+                href="/definir-senha"
+                className="flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-base-line px-2.5 py-1.5 text-[12px] font-medium text-texto-mute transition hover:text-texto"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Alterar senha
+              </Link>
+            )}
           </div>
           <p className="mt-3 text-[11.5px] leading-relaxed text-texto-dim">
-            Acesso aberto em {DATA.format(new Date(conta.criadoEm))}. Guarde o
-            código: é com ele e o seu telefone que você entra de qualquer
-            aparelho.
+            Acesso aberto em {DATA.format(new Date(conta.criadoEm))}. Para entrar
+            de outro aparelho, use o telefone ou e-mail da compra e a sua senha.
+            Esqueceu? O código de 6 dígitos do e-mail cria uma senha nova.
           </p>
         </footer>
       </main>

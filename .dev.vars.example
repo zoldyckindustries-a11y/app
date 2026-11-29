@@ -1,0 +1,20 @@
+# Copie para .dev.vars e preencha. NUNCA use .env/.env.local para segredos:
+# o build do OpenNext embute qualquer .env* dentro do worker.js.
+
+# Neon — connection string com "-pooler" (a aplicação usa esta)
+DATABASE_URL="postgresql://USUARIO:SENHA@ep-xxxx-pooler.REGIAO.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+# A mesma sem "-pooler" — só para o Prisma aplicar migrations
+DIRECT_URL="postgresql://USUARIO:SENHA@ep-xxxx.REGIAO.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+
+# Webhook da PerfectPay (opcional localmente)
+# PERFECTPAY_CHAVE_URL=""
+# PERFECTPAY_PRODUTO_PRINCIPAL=""
+# PERFECTPAY_PRODUTO_UPSELL1=""
+# PERFECTPAY_PRODUTO_UPSELL2=""
+
+# E-mail (opcional)
+# RESEND_API_KEY=""
+# EMAIL_REMETENTE=""
+
+# Conta de demonstração sem login (só local)
+# PLATAFORMA_ACESSO_LIVRE=1
