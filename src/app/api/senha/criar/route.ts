@@ -48,8 +48,8 @@ export async function POST(req: Request) {
       { status: 400 }
     );
   }
-  if (codigo.length !== 6) {
-    return NextResponse.json({ erro: "O código tem 6 dígitos." }, { status: 400 });
+  if (codigo.length !== 4) {
+    return NextResponse.json({ erro: "O código tem 4 dígitos." }, { status: 400 });
   }
   const problema = validarSenha(senha);
   if (problema) return NextResponse.json({ erro: problema }, { status: 400 });

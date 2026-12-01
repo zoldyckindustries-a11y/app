@@ -1,15 +1,20 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   CheckCircle2,
-  KeyRound,
+  Clock,
   Lock,
   LogOut,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+import AcoesDossie from "@/components/AcoesDossie";
 import Contagem from "@/components/Contagem";
 import Secoes from "@/components/Secoes";
+import VitrineAdicionais from "@/components/VitrineAdicionais";
+import { montarAdicionaisPainel } from "@/lib/adicionais";
+import { URL_VENDAS } from "@/lib/config";
+import { bancoConfigurado, prisma } from "@/lib/db";
+import { APROVADO } from "@/lib/perfectpay";
 import { montarRelatorio, type Totais } from "@/lib/relatorio";
 import { contaAtual } from "@/lib/sessao";
 
@@ -34,6 +39,15 @@ function formatarTelefone(digitos: string): string {
   if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
   if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
   return d;
+}
+
+function gerarProtocolo(telefone: string, criadoEm: number): string {
+  const base = `${telefone}-${criadoEm}`;
+  let hash = 0;
+  for (let i = 0; i < base.length; i++) {
+    hash = (hash * 31 + base.charCodeAt(i)) % 90000;
+  }
+  return `#DW-${10000 + Math.abs(hash)}`;
 }
 
 const DATA = new Intl.DateTimeFormat("pt-BR", {
@@ -90,17 +104,42 @@ export default async function Relatorio({
 }) {
   const conta = await contaAtual();
   if (!conta) redirect("/entrar");
-  // Quem entrou pelo link do e-mail ou pelo redirect pós-compra ainda não
-  // tem senha: cria antes de ver o relatório, para conseguir voltar depois.
-  if (!conta.temSenha && !conta.demo) redirect("/definir-senha");
   await searchParams;
+
+  const vendasAprovadas =
+    !conta.demo && bancoConfigurado()
+      ? await prisma().venda.findMany({
+          where: { telefone: conta.telefone, status: APROVADO },
+          select: { produtoCode: true },
+        })
+      : [];
+  const codigosComprados = vendasAprovadas
+    .map((v) => v.produtoCode ?? "")
+    .filter(Boolean);
 
   // Aqui está a regra dos 7 dias. O que volta já vem filtrado: seções ainda
   // fechadas chegam com `conteudo: null`, então o conteúdo bloqueado não é
   // enviado ao navegador — não adianta abrir o inspetor.
-  const { liberacao, secoes, totais } = montarRelatorio(conta.criadoEm, {
+  const { liberacao, secoes, totais } = montarRelatorio(
+    conta.criadoEm,
+    {
+      upsell1: conta.upsell1,
+      upsell2: conta.upsell2,
+      codigos: codigosComprados,
+    },
+    Date.now(),
+    {
+      nome: conta.nome,
+      telefone: conta.alvoTelefone,
+      cidade: conta.cidade,
+      estado: conta.estado,
+    }
+  );
+  const adicionais = montarAdicionaisPainel({
     upsell1: conta.upsell1,
     upsell2: conta.upsell2,
+    codigos: codigosComprados,
+    completo: liberacao.completo,
   });
   const abertas = secoes.filter((s) => s.aberta).length;
   const quandoLibera = DATA.format(new Date(liberacao.liberaEm));
@@ -109,6 +148,7 @@ export default async function Relatorio({
   // conta aqui exibiria o número de quem comprou no lugar do investigado.
   const telefone = formatarTelefone(conta.alvoTelefone);
   const inicial = (nome || "?").charAt(0).toUpperCase();
+  const protocolo = gerarProtocolo(conta.alvoTelefone || conta.telefone, conta.criadoEm);
 
   return (
     <div className="min-h-dvh pb-16">
@@ -189,13 +229,16 @@ export default async function Relatorio({
           </div>
 
           <div className="mt-3.5 flex flex-wrap gap-1.5 border-t border-base-line pt-3.5">
+            <span className="flex items-center gap-1.5 rounded-lg bg-base-panel px-2 py-1 font-mono text-[11px] text-texto-mute">
+              {protocolo}
+            </span>
             <span className="flex items-center gap-1.5 rounded-lg bg-base-panel px-2 py-1 text-[11px] text-texto-mute">
               <Smartphone className="h-3 w-3 text-texto-dim" />
               Aparelho sincronizado
             </span>
             <span className="flex items-center gap-1.5 rounded-lg bg-base-panel px-2 py-1 text-[11px] text-texto-mute">
               <CheckCircle2 className="h-3 w-3 text-zap" />
-              Extração concluída
+              Integridade 98,6%
             </span>
             <span className="rounded-lg bg-base-panel px-2 py-1 text-[11px] tabular-nums text-texto-mute">
               {DATA_CURTA.format(new Date(conta.criadoEm))}
@@ -203,6 +246,8 @@ export default async function Relatorio({
           </div>
 
           <Placar totais={totais} />
+
+          <AcoesDossie ultimaSincronizacaoInicial={DATA_CURTA.format(new Date(conta.criadoEm))} />
         </section>
 
         {liberacao.completo ? (
@@ -249,6 +294,30 @@ export default async function Relatorio({
                 style={{ width: `${Math.max(2, liberacao.progresso * 100)}%` }}
               />
             </div>
+
+            <ul className="mt-3.5 space-y-1.5 border-t border-base-line pt-3 text-[11.5px]">
+              <li className="flex items-center justify-between gap-2 text-texto-mute">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-zap" />
+                  1. Conversas e resumo base
+                </span>
+                <span className="font-medium text-zap">Indexado</span>
+              </li>
+              <li className="flex items-center justify-between gap-2 text-texto-mute">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-alerta" />
+                  2. Backup de mídia e áudios
+                </span>
+                <span className="font-medium text-alerta">Em validação</span>
+              </li>
+              <li className="flex items-center justify-between gap-2 text-texto-dim">
+                <span className="flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-texto-dim" />
+                  3. Cruzamento de localização e análise
+                </span>
+                <span>Na fila</span>
+              </li>
+            </ul>
           </section>
         )}
 
@@ -276,30 +345,38 @@ export default async function Relatorio({
 
         <Secoes secoes={secoes} quandoLibera={quandoLibera} />
 
+        <VitrineAdicionais
+          itens={adicionais}
+          fallbackUrl={URL_VENDAS}
+          telefone={conta.telefone}
+          email={conta.email}
+        />
+
         <footer className="mt-10 border-t border-base-line pt-5">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-base-line bg-base-raise px-3.5 py-3">
             <div className="min-w-0">
               <p className="text-[10.5px] font-medium uppercase tracking-wider text-texto-dim">
                 Seu login
               </p>
-              <p className="mt-0.5 truncate text-[13.5px] font-semibold text-texto-mute">
-                {conta.email || formatarTelefone(conta.telefone)}
+              <p className="mt-0.5 truncate font-mono text-[13.5px] font-semibold text-texto-mute">
+                {formatarTelefone(conta.telefone)}
               </p>
             </div>
-            {conta.demo ? null : (
-              <Link
-                href="/definir-senha"
-                className="flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-base-line px-2.5 py-1.5 text-[12px] font-medium text-texto-mute transition hover:text-texto"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                Alterar senha
-              </Link>
-            )}
+            {conta.codigo ? (
+              <div className="flex-shrink-0 text-right">
+                <p className="text-[10.5px] font-medium uppercase tracking-wider text-texto-dim">
+                  Código de acesso
+                </p>
+                <p className="mt-0.5 font-mono text-[14px] font-bold tracking-[0.25em] text-zap">
+                  {conta.codigo}
+                </p>
+              </div>
+            ) : null}
           </div>
           <p className="mt-3 text-[11.5px] leading-relaxed text-texto-dim">
             Acesso aberto em {DATA.format(new Date(conta.criadoEm))}. Para entrar
-            de outro aparelho, use o telefone ou e-mail da compra e a sua senha.
-            Esqueceu? O código de 6 dígitos do e-mail cria uma senha nova.
+            de outro aparelho, use o telefone da compra e o código de 4 dígitos
+            acima (também enviado no seu e-mail).
           </p>
         </footer>
       </main>

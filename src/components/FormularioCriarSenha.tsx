@@ -18,7 +18,7 @@ export default function FormularioCriarSenha() {
 
   const digitos = telefone.replace(/\D/g, "");
   const podeEnviar =
-    digitos.length >= 10 && codigo.length === 6 && senha.length >= SENHA_MIN && confirmacao.length > 0;
+    digitos.length >= 10 && codigo.length === 4 && senha.length >= SENHA_MIN && confirmacao.length > 0;
 
   async function enviar(evento: React.FormEvent) {
     evento.preventDefault();
@@ -53,14 +53,15 @@ export default function FormularioCriarSenha() {
       />
       <Campo
         id="codigo"
-        rotulo="Código de 6 dígitos"
+        rotulo="Código de 4 dígitos"
         dica="Está no e-mail de liberação do relatório."
         type="text"
         inputMode="numeric"
+        maxLength={4}
         autoComplete="one-time-code"
-        placeholder="000000"
+        placeholder="0000"
         value={codigo}
-        onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 4))}
         className="font-mono text-[18px] tracking-[0.3em] placeholder:tracking-[0.3em]"
       />
       <CampoSenha

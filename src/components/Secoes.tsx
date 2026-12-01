@@ -2,23 +2,25 @@ import {
   Activity,
   AtSign,
   Flame,
-  CheckCheck,
   Clock,
-  Eye,
   FileSearch,
   Image as ImageIcon,
   Lock,
   MapPin,
   MessageCircle,
   Mic,
-  Play,
   Sparkles,
   Trash2,
   TriangleAlert,
-  Video,
 } from "lucide-react";
 import type { Bloco } from "@/lib/conteudo-exemplo";
 import type { SecaoRenderizada } from "@/lib/relatorio";
+import {
+  AudiosInterativos,
+  ConversaView,
+  ConversasAbas,
+  GaleriaInterativa,
+} from "./BlocosInterativos";
 
 /* ───────────────────────────── blocos ───────────────────────────────── */
 
@@ -48,138 +50,6 @@ function Metricas({ bloco }: { bloco: Extract<Bloco, { tipo: "metricas" }> }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-/**
- * Print de conversa.
- *
- * É o bloco que faz o relatório parecer o que foi prometido: a oferta mostra
- * exatamente esta tela com cadeado em cima. Os balões seguem o WhatsApp —
- * recebido em #202C33 à esquerda, enviado em #005C4B à direita, tique duplo
- * azul — porque é essa a forma que a pessoa reconhece como "a conversa dele".
- */
-function Conversa({ bloco }: { bloco: Extract<Bloco, { tipo: "conversa" }> }) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-base-line">
-      <div className="flex items-center gap-2.5 bg-base-panel px-3 py-2.5">
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-base-line">
-          <MessageCircle className="h-4 w-4 text-texto-dim" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-texto">
-            {bloco.contato}
-          </p>
-          <p className="text-[11px] text-texto-dim">{bloco.quando}</p>
-        </div>
-        <span className="flex-shrink-0 rounded-md bg-zap/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-zap">
-          Recuperada
-        </span>
-      </div>
-
-      <div className="papel-conversa space-y-1.5 px-3 py-3.5">
-        {bloco.mensagens.map((m, i) => {
-          const meu = m.de === "alvo";
-          return (
-            <div
-              key={i}
-              className={`flex ${meu ? "justify-end" : "justify-start"}`}
-            >
-              <div
-                className={`relative max-w-[85%] rounded-lg px-2.5 py-1.5 ${
-                  meu ? "bg-zap-deep" : "bg-base-panel"
-                } ${m.recuperada ? "ring-1 ring-alerta/45" : ""}`}
-              >
-                {m.recuperada ? (
-                  <p className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-alerta">
-                    <Trash2 className="h-2.5 w-2.5" />
-                    Apagada · restaurada
-                  </p>
-                ) : null}
-                <p className="whitespace-pre-line break-words text-[13.5px] leading-snug text-texto">
-                  {m.texto}
-                </p>
-                <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-texto-dim">
-                  {m.hora}
-                  {meu ? <CheckCheck className="h-3 w-3 text-tick" /> : null}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {bloco.nota ? (
-        <p className="border-t border-base-line bg-base-raise px-3 py-2.5 text-[11.5px] leading-relaxed text-texto-dim">
-          {bloco.nota}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-const FORMATO = {
-  foto: { rotulo: "Foto", Icone: ImageIcon },
-  video: { rotulo: "Vídeo", Icone: Video },
-  audio: { rotulo: "Áudio", Icone: Mic },
-  unica: { rotulo: "Visualização única", Icone: Eye },
-} as const;
-
-/**
- * Mídia encontrada.
- *
- * Sem o arquivo em mãos, cada item mostra o que de fato se sabe dele: tipo,
- * origem e horário. Inventar uma miniatura borrada seria encenar um conteúdo
- * que o relatório não tem — a ficha com os metadados é mais crível e é o que
- * um painel de extração mostra de verdade.
- */
-function Galeria({ bloco }: { bloco: Extract<Bloco, { tipo: "galeria" }> }) {
-  return (
-    <div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {bloco.itens.map((item, i) => {
-          const { rotulo, Icone } = FORMATO[item.formato];
-          const unica = item.formato === "unica";
-          return (
-            <figure
-              key={i}
-              className="overflow-hidden rounded-xl border border-base-line bg-base-raise"
-            >
-              <div className="malha relative flex h-20 items-center justify-center bg-base-panel">
-                <Icone
-                  className={`h-6 w-6 ${unica ? "text-alerta" : "text-texto-dim"}`}
-                />
-                {unica ? (
-                  <span className="absolute right-1.5 top-1.5 rounded bg-alerta/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-alerta">
-                    1x
-                  </span>
-                ) : null}
-              </div>
-              <figcaption className="px-2.5 py-2">
-                <p className="truncate text-[12px] font-semibold text-texto">
-                  {item.rotulo}
-                </p>
-                <p className="mt-0.5 text-[10.5px] text-texto-dim">{rotulo}</p>
-                <p className="mt-1 flex items-center gap-1 text-[10.5px] text-texto-dim">
-                  <Clock className="h-2.5 w-2.5 flex-shrink-0" />
-                  <span className="truncate">{item.hora}</span>
-                </p>
-                {item.origem ? (
-                  <p className="mt-0.5 truncate text-[10.5px] text-texto-dim">
-                    {item.origem}
-                  </p>
-                ) : null}
-              </figcaption>
-            </figure>
-          );
-        })}
-      </div>
-      {bloco.nota ? (
-        <p className="mt-3 text-[12px] leading-relaxed text-texto-dim">
-          {bloco.nota}
-        </p>
-      ) : null}
-    </div>
   );
 }
 
@@ -226,6 +96,16 @@ function Locais({ bloco }: { bloco: Extract<Bloco, { tipo: "locais" }> }) {
             <p className="mt-1 pl-5 text-[12px] leading-snug text-texto-mute">
               {item.detalhe}
             </p>
+            {item.coordenadas || item.precisao ? (
+              <p className="mt-1 flex flex-wrap items-center gap-2 pl-5 font-mono text-[10.5px] text-texto-dim">
+                {item.coordenadas ? <span>{item.coordenadas}</span> : null}
+                {item.precisao ? (
+                  <span className="rounded bg-base-panel px-1.5 py-0.5 font-sans text-[10px] text-texto-mute">
+                    Precisão {item.precisao}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
             {item.foraDaRotina ? (
               <p className="mt-1.5 pl-5 text-[10.5px] font-semibold uppercase tracking-wide text-alerta">
                 Fora da rotina
@@ -235,63 +115,6 @@ function Locais({ bloco }: { bloco: Extract<Bloco, { tipo: "locais" }> }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-/** Altura das barras da onda: fórmula fixa, para servidor e cliente baterem. */
-function onda(indice: number, barra: number): number {
-  return 22 + ((barra * 37 + indice * 11) % 72);
-}
-
-function Audios({ bloco }: { bloco: Extract<Bloco, { tipo: "audios" }> }) {
-  return (
-    <div>
-      <div className="space-y-2.5">
-        {bloco.itens.map((item, i) => {
-          const meu = item.de === "alvo";
-          return (
-            <div key={i} className={`flex ${meu ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`w-[92%] rounded-xl px-3 py-2.5 ${
-                  meu ? "bg-zap-deep" : "bg-base-panel"
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-white/10">
-                    <Play className="h-3 w-3 fill-texto text-texto" />
-                  </span>
-                  <span className="flex h-6 flex-1 items-center gap-[2px]" aria-hidden>
-                    {Array.from({ length: 24 }).map((_, b) => (
-                      <span
-                        key={b}
-                        className="flex-1 rounded-full bg-white/35"
-                        style={{ height: `${onda(i, b)}%` }}
-                      />
-                    ))}
-                  </span>
-                  <span className="flex-shrink-0 text-[11px] tabular-nums text-texto-mute">
-                    {item.duracao}
-                  </span>
-                </div>
-                {item.transcricao ? (
-                  <p className="mt-2 border-t border-white/10 pt-2 text-[12.5px] italic leading-snug text-texto-mute">
-                    {item.transcricao}
-                  </p>
-                ) : null}
-                <p className="mt-1 text-right text-[10px] tabular-nums text-texto-dim">
-                  {item.hora}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      {bloco.nota ? (
-        <p className="mt-3 text-[12px] leading-relaxed text-texto-dim">
-          {bloco.nota}
-        </p>
-      ) : null}
-    </div>
   );
 }
 
@@ -392,13 +215,15 @@ function Blocos({ blocos }: { blocos: Bloco[] }) {
           case "metricas":
             return <Metricas key={i} bloco={bloco} />;
           case "conversa":
-            return <Conversa key={i} bloco={bloco} />;
+            return <ConversaView key={i} conversa={bloco} />;
+          case "conversas_abas":
+            return <ConversasAbas key={i} bloco={bloco} />;
           case "galeria":
-            return <Galeria key={i} bloco={bloco} />;
+            return <GaleriaInterativa key={i} bloco={bloco} />;
           case "locais":
             return <Locais key={i} bloco={bloco} />;
           case "audios":
-            return <Audios key={i} bloco={bloco} />;
+            return <AudiosInterativos key={i} bloco={bloco} />;
           case "perfis":
             return <Perfis key={i} bloco={bloco} />;
           case "analise":

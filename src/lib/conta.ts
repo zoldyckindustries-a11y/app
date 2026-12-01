@@ -68,12 +68,12 @@ export function normalizarEmail(bruto: string): string {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254 ? e : "";
 }
 
-/** Código de 6 dígitos, aleatório de verdade (não Math.random). */
+/** Código de 4 dígitos numéricos, aleatório de verdade (não Math.random). */
 export function gerarCodigo(): string {
   const bytes = new Uint8Array(4);
   crypto.getRandomValues(bytes);
-  const n = new DataView(bytes.buffer).getUint32(0) % 1_000_000;
-  return String(n).padStart(6, "0");
+  const n = new DataView(bytes.buffer).getUint32(0) % 10_000;
+  return String(n).padStart(4, "0");
 }
 
 /** Uma linha do Prisma virando `Conta` — sem o hash da senha. */
@@ -165,16 +165,16 @@ export async function autenticar(login: string, senha: string): Promise<Conta | 
 }
 
 /**
- * Primeiro acesso / recuperação: telefone + código de 6 dígitos.
+ * Acesso por telefone + código de 4 dígitos numéricos.
  * Devolve a conta se o código confere e a venda está aprovada.
  */
 export async function conferirCodigo(telefone: string, codigo: string): Promise<Conta | null> {
   const tel = normalizarTelefone(telefone);
   const cod = apenasDigitos(codigo);
-  if (!tel || cod.length !== 6) return null;
+  if (!tel || cod.length !== 4) return null;
   const linha = await prisma().conta.findUnique({ where: { telefone: tel } });
   if (!linha || !linha.pago) return null;
-  // Comparação em tempo constante, mesmo sendo só 6 dígitos.
+  // Comparação em tempo constante, mesmo sendo só 4 dígitos.
   let dif = linha.codigo.length ^ cod.length;
   for (let i = 0; i < cod.length; i++) dif |= (linha.codigo.charCodeAt(i) || 0) ^ cod.charCodeAt(i);
   return dif === 0 ? paraConta(linha) : null;

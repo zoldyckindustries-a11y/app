@@ -28,16 +28,20 @@ function primeiroNome(nome: string): string {
   return parte.charAt(0).toUpperCase() + parte.slice(1).toLowerCase();
 }
 
+function formatarTelefone(digitos: string): string {
+  const d = (digitos ?? "").replace(/\D/g, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return d;
+}
+
 /**
- * O e-mail de entrega.
- *
- * O link mágico entra com um clique (30 dias) e pede para a pessoa criar a
- * senha. O código de 6 dígitos serve para criar a senha em outro aparelho e
- * para recuperá-la depois — por isso ele vai junto e não expira.
+ * O e-mail de entrega via Resend.
  */
 export async function enviarAcesso(dados: {
   email: string;
   nome: string;
+  telefone?: string;
   codigo: string;
   token: string;
   /** Origem da requisição, para montar o link no mesmo host. */
@@ -75,7 +79,7 @@ export async function enviarAcesso(dados: {
       </h1>
       <p style="margin:0 0 24px;color:#AEBAC1;font-size:15px;line-height:1.6">
         A extração foi concluída e o seu acesso está pronto. Toque no botão
-        para abrir e crie a sua senha de acesso.
+        para abrir ou entre com seu telefone e o código de 4 dígitos abaixo.
       </p>
 
       <a href="${escapar(link)}"
@@ -85,11 +89,17 @@ export async function enviarAcesso(dados: {
 
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background:#111B21;border:1px solid #2A3942;border-radius:12px">
         <tr><td style="padding:16px">
-          <p style="margin:0 0 6px;color:#8696A0;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase">Código para criar sua senha</p>
+          ${
+            dados.telefone
+              ? `<p style="margin:0 0 4px;color:#8696A0;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase">Usuário (Telefone)</p>
+          <p style="margin:0 0 14px;color:#E9EDEF;font-size:18px;font-weight:700;font-family:ui-monospace,Menlo,monospace">${escapar(formatarTelefone(dados.telefone))}</p>`
+              : ""
+          }
+          <p style="margin:0 0 6px;color:#8696A0;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase">Código de acesso (4 dígitos)</p>
           <p style="margin:0;color:#E9EDEF;font-size:28px;font-weight:700;letter-spacing:7px;font-family:ui-monospace,Menlo,monospace">${escapar(dados.codigo)}</p>
           <p style="margin:10px 0 0;color:#8696A0;font-size:13px;line-height:1.5">
-            Guarde este código. Em ${escapar(base.replace(/^https?:\/\//, ""))}/criar-senha,
-            com ele e o telefone da compra, você cria ou recupera sua senha de
+            Guarde estes dados. Em ${escapar(base.replace(/^https?:\/\//, ""))}/entrar,
+            com o telefone da compra e este código, você acessa seu relatório de
             qualquer aparelho.
           </p>
         </td></tr>
@@ -113,8 +123,9 @@ export async function enviarAcesso(dados: {
     "",
     `Abrir: ${link}`,
     "",
-    `Código para criar sua senha: ${dados.codigo}`,
-    `Use em ${base}/criar-senha com o telefone da compra, de qualquer aparelho.`,
+    ...(dados.telefone ? [`Usuário (Telefone): ${formatarTelefone(dados.telefone)}`] : []),
+    `Código de acesso: ${dados.codigo}`,
+    `Use em ${base}/entrar com o telefone da compra, de qualquer aparelho.`,
   ].join("\n");
 
   const resposta = await fetch(ENDPOINT, {
@@ -126,7 +137,7 @@ export async function enviarAcesso(dados: {
     body: JSON.stringify({
       from: remetente,
       to: [dados.email],
-      subject: "Seu relatório está liberado — crie sua senha",
+      subject: "Seu relatório está liberado — código de acesso",
       html,
       text: texto,
     }),

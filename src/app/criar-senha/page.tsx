@@ -23,7 +23,7 @@ export default async function CriarSenha() {
         <h1 className="text-[26px] font-bold leading-tight tracking-tight">Criar sua senha</h1>
         <p className="mt-2 text-[14px] leading-relaxed text-texto-mute">
           Serve para o primeiro acesso e para quem esqueceu a senha. Informe o
-          telefone do pagamento e o código de 6 dígitos que enviamos no e-mail.
+          telefone do pagamento e o código de 4 dígitos que enviamos no e-mail.
         </p>
 
         <FormularioCriarSenha />

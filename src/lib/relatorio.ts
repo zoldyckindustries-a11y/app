@@ -11,10 +11,15 @@
 // o que viu lá com cadeado.
 
 import { calcularLiberacao } from "./liberacao";
-import { ACERVO, CONTEUDO_EXEMPLO, type ConteudoSecao } from "./conteudo-exemplo";
+import {
+  ACERVO,
+  gerarConteudoRelatorio,
+  type AlvoContexto,
+  type ConteudoSecao,
+} from "./conteudo-exemplo";
 
 /** De qual compra a seção depende. `principal` é o relatório que todos têm. */
-export type Origem = "principal" | "upsell1" | "upsell2";
+export type Origem = "principal" | "upsell1" | "upsell2" | "instalens";
 
 export interface Secao {
   id: string;
@@ -145,6 +150,15 @@ export const SECOES: Secao[] = [
     origem: "upsell2",
     previa: true,
   },
+  {
+    id: "instalens",
+    titulo: "InstaLens · Atividade no Instagram",
+    curto: "InstaLens",
+    resumo: "Directs ocultos, contas secundárias e interações recentes no Instagram.",
+    icone: "conta",
+    origem: "instalens",
+    previa: true,
+  },
 ];
 
 /** Uma seção como ela chega no navegador. */
@@ -171,15 +185,25 @@ export type Totais = typeof ACERVO;
 export function montarRelatorio(
   criadoEm: number,
   /** O que a pessoa comprou. Sem isto, só o relatório principal. */
-  compras: { upsell1?: boolean; upsell2?: boolean } = {},
-  agora = Date.now()
+  compras: { upsell1?: boolean; upsell2?: boolean; codigos?: string[] } = {},
+  agora = Date.now(),
+  alvo?: AlvoContexto
 ) {
-  const liberacao = calcularLiberacao(criadoEm, agora);
+  const codigosSet = new Set(
+    (compras.codigos ?? []).map((c) => c.trim().toUpperCase())
+  );
+  const vitalicio = codigosSet.has("PPPBFORB");
+  const liberacao = calcularLiberacao(
+    vitalicio ? agora - 8 * 86_400_000 : criadoEm,
+    agora
+  );
+  const conteudoPorSecao = gerarConteudoRelatorio(alvo);
 
   const temOrigem = (origem: Origem) =>
     origem === "principal" ||
-    (origem === "upsell1" && compras.upsell1 === true) ||
-    (origem === "upsell2" && compras.upsell2 === true);
+    (origem === "upsell1" && (compras.upsell1 === true || codigosSet.has("PPPBFORI"))) ||
+    (origem === "upsell2" && (compras.upsell2 === true || codigosSet.has("PPPBFORD"))) ||
+    (origem === "instalens" && codigosSet.has("PPPBFORF"));
 
   const secoes: SecaoRenderizada[] = SECOES
     // Filtrado ANTES de montar: a seção que a pessoa não comprou não existe
@@ -187,11 +211,15 @@ export function montarRelatorio(
     // esqueleto trancado.
     .filter((secao) => temOrigem(secao.origem))
     .map((secao) => {
-      const aberta = secao.previa || liberacao.completo;
+      const gpsComprado = secao.id === "localizacao" && codigosSet.has("PPPBFORC");
+      const backupComprado =
+        (secao.id === "apagadas" || secao.id === "midia" || secao.id === "audios") &&
+        (compras.upsell2 === true || codigosSet.has("PPPBFORD"));
+      const aberta = secao.previa || liberacao.completo || gpsComprado || backupComprado;
       return {
         ...secao,
         aberta,
-        conteudo: aberta ? (CONTEUDO_EXEMPLO[secao.id] ?? null) : null,
+        conteudo: aberta ? (conteudoPorSecao[secao.id] ?? null) : null,
       };
     });
 

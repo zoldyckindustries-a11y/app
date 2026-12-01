@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { COOKIE_SESSAO } from "@/lib/config";
 import {
-  autenticar,
+  apenasDigitos,
   bloqueado,
+  conferirCodigo,
   criarSessao,
   limparFalhas,
-  normalizarEmail,
   normalizarTelefone,
   registrarFalha,
 } from "@/lib/conta";
@@ -15,7 +15,7 @@ import { ipDaRequisicao, opcoesCookieSessao } from "@/lib/sessao";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Login: telefone ou e-mail + senha. */
+/** Login: número de telefone + código numérico de 4 dígitos. */
 export async function POST(req: Request) {
   if (!bancoConfigurado()) {
     return NextResponse.json(
@@ -24,28 +24,30 @@ export async function POST(req: Request) {
     );
   }
 
-  let corpo: { login?: string; senha?: string };
+  let corpo: { telefone?: string; codigo?: string };
   try {
     corpo = await req.json();
   } catch {
     return NextResponse.json({ erro: "Requisição inválida." }, { status: 400 });
   }
 
-  const bruto = String(corpo.login ?? "").trim();
-  const senha = String(corpo.senha ?? "");
-  const login = normalizarTelefone(bruto) || normalizarEmail(bruto);
+  const telefone = normalizarTelefone(String(corpo.telefone ?? ""));
+  const codigo = apenasDigitos(String(corpo.codigo ?? ""));
 
-  if (!login) {
+  if (!telefone) {
     return NextResponse.json(
-      { erro: "Digite o telefone com DDD ou o e-mail da compra." },
+      { erro: "Digite o telefone com DDD usado na compra." },
       { status: 400 }
     );
   }
-  if (!senha) {
-    return NextResponse.json({ erro: "Digite sua senha." }, { status: 400 });
+  if (codigo.length !== 4) {
+    return NextResponse.json(
+      { erro: "Digite o código numérico de 4 dígitos." },
+      { status: 400 }
+    );
   }
 
-  const chaves = [`conta:${login}`, `ip:${ipDaRequisicao(req)}`];
+  const chaves = [`conta:${telefone}`, `ip:${ipDaRequisicao(req)}`];
 
   try {
     if (await bloqueado(chaves)) {
@@ -55,13 +57,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const conta = await autenticar(login, senha);
-    // Mensagem única para conta inexistente, senha errada, conta sem senha e
-    // venda não aprovada — distinguir entregaria quem tem conta aqui.
+    const conta = await conferirCodigo(telefone, codigo);
+    // Mensagem única para conta inexistente, código errado ou venda não aprovada.
     if (!conta) {
       await registrarFalha(chaves);
       return NextResponse.json(
-        { erro: "Login ou senha não confere. Se é seu primeiro acesso, crie sua senha." },
+        { erro: "Telefone ou código não confere." },
         { status: 401 }
       );
     }
