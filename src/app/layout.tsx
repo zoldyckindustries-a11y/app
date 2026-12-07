@@ -9,16 +9,23 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Detective White — Área do cliente",
-  description: "Acesso ao seu relatório.",
+  title: "ZapLens — Plataforma de Análise e Jornada",
+  description: "Área exclusiva do cliente ZapLens.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ZapLens",
+  },
   // Área logada não deve aparecer em busca.
   robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B141A",
+  themeColor: "#121212",
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

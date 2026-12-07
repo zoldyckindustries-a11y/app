@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { COOKIE_SESSAO } from "@/lib/config";
 import {
-  apenasDigitos,
   bloqueado,
-  conferirCodigo,
+  contaPorEmail,
   criarSessao,
   limparFalhas,
-  normalizarTelefone,
+  normalizarEmail,
   registrarFalha,
 } from "@/lib/conta";
 import { bancoConfigurado } from "@/lib/db";
@@ -15,7 +14,7 @@ import { ipDaRequisicao, opcoesCookieSessao } from "@/lib/sessao";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Login: número de telefone + código numérico de 4 dígitos. */
+/** Login: só o e-mail da compra. */
 export async function POST(req: Request) {
   if (!bancoConfigurado()) {
     return NextResponse.json(
@@ -24,30 +23,23 @@ export async function POST(req: Request) {
     );
   }
 
-  let corpo: { telefone?: string; codigo?: string };
+  let corpo: { email?: string };
   try {
     corpo = await req.json();
   } catch {
     return NextResponse.json({ erro: "Requisição inválida." }, { status: 400 });
   }
 
-  const telefone = normalizarTelefone(String(corpo.telefone ?? ""));
-  const codigo = apenasDigitos(String(corpo.codigo ?? ""));
+  const email = normalizarEmail(String(corpo.email ?? ""));
 
-  if (!telefone) {
+  if (!email) {
     return NextResponse.json(
-      { erro: "Digite o telefone com DDD usado na compra." },
-      { status: 400 }
-    );
-  }
-  if (codigo.length !== 4) {
-    return NextResponse.json(
-      { erro: "Digite o código numérico de 4 dígitos." },
+      { erro: "Digite o e-mail usado na compra." },
       { status: 400 }
     );
   }
 
-  const chaves = [`conta:${telefone}`, `ip:${ipDaRequisicao(req)}`];
+  const chaves = [`conta:${email}`, `ip:${ipDaRequisicao(req)}`];
 
   try {
     if (await bloqueado(chaves)) {
@@ -57,12 +49,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const conta = await conferirCodigo(telefone, codigo);
-    // Mensagem única para conta inexistente, código errado ou venda não aprovada.
+    const conta = await contaPorEmail(email);
+    // Mesma mensagem para e-mail sem conta e para venda não aprovada.
     if (!conta) {
       await registrarFalha(chaves);
       return NextResponse.json(
-        { erro: "Telefone ou código não confere." },
+        { erro: "Não encontrei uma compra aprovada com esse e-mail." },
         { status: 401 }
       );
     }

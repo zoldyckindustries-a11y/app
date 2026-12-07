@@ -48,14 +48,16 @@
 		"binding": "IMAGES"
 	},
 
-	// Worker de teste: `npm run deploy:teste`. Sobe como "app-teste", só na URL
-	// .workers.dev, sem o domínio de produção e com segredos próprios
+	// Worker de teste: `npm run deploy:teste`. Sobe como "app-teste", em
+	// app.zplens.online e na URL .workers.dev, com segredos próprios
 	// (npx wrangler secret put DATABASE_URL --env teste).
 	"env": {
 		"teste": {
 			"name": "app-teste",
 			"workers_dev": true,
-			"routes": [],
+			"routes": [
+				{ "pattern": "app.zplens.online", "custom_domain": true }
+			],
 			"services": [
 				{ "binding": "WORKER_SELF_REFERENCE", "service": "app-teste" }
 			],

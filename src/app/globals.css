@@ -10,6 +10,8 @@ html,
 body {
   background: theme("colors.base.DEFAULT");
   color: theme("colors.texto.DEFAULT");
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -23,10 +25,28 @@ body {
   background-color: theme("colors.base.DEFAULT");
   background-image: radial-gradient(
       circle at 20% 20%,
-      rgba(37, 211, 102, 0.045),
+      rgba(184, 255, 0, 0.035),
       transparent 55%
     ),
-    radial-gradient(circle at 80% 70%, rgba(37, 211, 102, 0.03), transparent 50%);
+    radial-gradient(circle at 80% 70%, rgba(141, 218, 0, 0.025), transparent 50%);
+}
+
+/* Brilho verde sutil para cards hero e modais de evolução */
+.hero-glow {
+  background-image: radial-gradient(
+      circle at 85% 30%,
+      rgba(184, 255, 0, 0.16),
+      transparent 55%
+    ),
+    linear-gradient(135deg, rgba(184, 255, 0, 0.06) 0%, rgba(30, 30, 30, 0.95) 60%);
+}
+
+.level-glow {
+  background-image: radial-gradient(
+    circle at 50% 28%,
+    rgba(184, 255, 0, 0.22),
+    rgba(18, 18, 18, 0.98) 62%
+  );
 }
 
 /* Malha discreta para o quadro do mapa e das mídias: dá superfície ao bloco

@@ -31,7 +31,7 @@ export default function LoginAdmin() {
         <div className="mb-6 flex items-center gap-2 text-zap">
           <ShieldCheck className="h-5 w-5" />
           <span className="text-[13px] font-semibold uppercase tracking-wider">
-            Detective White · Admin
+            ZapLens · Admin
           </span>
         </div>
 

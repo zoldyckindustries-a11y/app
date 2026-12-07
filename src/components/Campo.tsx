@@ -94,7 +94,7 @@ export function Botao({
     <button
       type="submit"
       disabled={disabled || enviando}
-      className="flex w-full items-center justify-center gap-2 rounded-xl bg-acento px-4 py-3.5 text-[15px] font-semibold text-white transition enabled:hover:bg-acento-deep disabled:cursor-not-allowed disabled:opacity-40"
+      className="flex w-full items-center justify-center gap-2 rounded-xl bg-acento px-4 py-3.5 text-[15px] font-bold text-base transition enabled:hover:bg-acento-deep disabled:cursor-not-allowed disabled:opacity-40"
     >
       {enviando ? (
         <>

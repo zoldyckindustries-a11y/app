@@ -15,8 +15,11 @@ export interface ProdutoAdicional {
   destaque: string;
   beneficios: string[];
   icone: "vitalicio" | "gps" | "insta" | "backup" | "tinder";
+  /** Link de checkout da PerfectPay (plano do produto). A env sobrescreve. */
+  checkout: string;
   envCheckout: string;
-  /** Preço exibido como referência visual (opcional via env). */
+  /** Preço do plano na PerfectPay, só para exibição. A env sobrescreve. */
+  preco: string;
   envPreco: string;
 }
 
@@ -32,6 +35,8 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Atualizações contínuas de backup e novos registros",
     ],
     icone: "vitalicio",
+    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR283",
+    preco: "R$ 9,90",
     envCheckout: "CHECKOUT_VITALICIO",
     envPreco: "PRECO_VITALICIO",
   },
@@ -46,6 +51,8 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Histórico completo de trajetos dos últimos 30 dias",
     ],
     icone: "gps",
+    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR284",
+    preco: "R$ 14,90",
     envCheckout: "CHECKOUT_GPSFIND",
     envPreco: "PRECO_GPSFIND",
   },
@@ -60,6 +67,8 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Registro de atividade noturna e contas secundárias",
     ],
     icone: "insta",
+    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR286",
+    preco: "R$ 27,90",
     envCheckout: "CHECKOUT_INSTALENS",
     envPreco: "PRECO_INSTALENS",
   },
@@ -74,6 +83,8 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Registro completo de chamadas de voz apagadas",
     ],
     icone: "backup",
+    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR285",
+    preco: "R$ 17,90",
     envCheckout: "CHECKOUT_BACKUP",
     envPreco: "PRECO_BACKUP",
   },
@@ -88,6 +99,8 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Raio aproximado de uso e região de atividade",
     ],
     icone: "tinder",
+    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR28G",
+    preco: "R$ 47,90",
     envCheckout: "CHECKOUT_TINDER",
     envPreco: "PRECO_TINDER",
   },
@@ -114,8 +127,8 @@ export function montarAdicionaisPainel(comprados: {
       (item.codigo === "PPPBFORD" && comprados.upsell2 === true) ||
       (item.codigo === "PPPBFORB" && comprados.completo === true && set.has("PPPBFORB"));
 
-    const checkoutUrl = (process.env[item.envCheckout] ?? "").trim();
-    const preco = (process.env[item.envPreco] ?? "").trim();
+    const checkoutUrl = (process.env[item.envCheckout] ?? "").trim() || item.checkout;
+    const preco = (process.env[item.envPreco] ?? "").trim() || item.preco;
 
     return {
       ...item,

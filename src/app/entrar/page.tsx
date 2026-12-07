@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import FormularioEntrada from "@/components/FormularioEntrada";
 import { URL_VENDAS } from "@/lib/config";
@@ -15,7 +15,7 @@ const AVISOS: Record<string, string> = {
   "sem-dados":
     "Não consegui identificar você automaticamente. Se você acabou de comprar, o acesso chega no e-mail do pagamento em alguns minutos — ou entre abaixo.",
   "link-expirado":
-    "Esse link de acesso expirou. Entre com o telefone da compra e o código de 4 dígitos do e-mail.",
+    "Esse link de acesso expirou. Entre com o e-mail da compra.",
   "senha-alterada": "Senha alterada. Entre com a senha nova.",
 };
 
@@ -40,20 +40,25 @@ export default async function Entrar({
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[26rem] flex-col justify-center px-4 py-10">
-      <div className="animate-subir">
-        <div className="mb-6 flex items-center gap-2 text-acento">
-          <ShieldCheck className="h-5 w-5" />
-          <span className="text-[13px] font-semibold uppercase tracking-wider">
-            Detective White
+      <div className="animate-subir rounded-3xl border border-base-line bg-base-raise p-6">
+        <div className="mb-5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-acento">
+            <ShieldCheck className="h-5 w-5" />
+            <span className="text-[13px] font-bold uppercase tracking-wider">
+              ZapLens
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-zap/15 px-2.5 py-0.5 text-[10.5px] font-bold text-zap">
+            <CheckCircle2 className="h-3 w-3" />
+            Acesso liberado
           </span>
         </div>
 
-        <h1 className="text-[26px] font-bold leading-tight tracking-tight">
-          Entrar no seu relatório
+        <h1 className="text-[25px] font-extrabold leading-tight tracking-tight text-texto">
+          Pronto, seu acesso chegou!
         </h1>
         <p className="mt-2 text-[14px] leading-relaxed text-texto-mute">
-          Use o telefone que você informou no pagamento e o código numérico de 4
-          dígitos.
+          Coloque seu e-mail aqui para ter acesso ao seu relatório.
         </p>
 
         {erro ? (
@@ -70,7 +75,7 @@ export default async function Entrar({
         <FormularioEntrada />
 
         <p className="mt-6 text-[12px] leading-relaxed text-texto-dim">
-          Não achou o e-mail com o código? Fale com o suporte pelo mesmo canal
+          Não consegue entrar? Fale com o suporte pelo mesmo canal
           da compra.
         </p>
 

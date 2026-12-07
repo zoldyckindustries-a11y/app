@@ -1,5 +1,6 @@
 import {
   Activity,
+  ArrowRight,
   AtSign,
   Flame,
   Clock,
@@ -311,17 +312,30 @@ function Esqueleto() {
   );
 }
 
+function ofertaDaSecao(secaoId: string): { codigo: string; rotulo: string } {
+  if (secaoId === "localizacao") {
+    return { codigo: "PPPBFORC", rotulo: "Liberar agora com GPSFind" };
+  }
+  if (secaoId === "apagadas" || secaoId === "midia" || secaoId === "audios") {
+    return { codigo: "PPPBFORD", rotulo: "Antecipar com RecBackup" };
+  }
+  return { codigo: "PPPBFORB", rotulo: "Liberar tudo com Acesso Vitalício" };
+}
+
 export default function Secoes({
   secoes,
   quandoLibera,
+  onDesbloquearModulo,
 }: {
   secoes: SecaoRenderizada[];
   quandoLibera: string;
+  onDesbloquearModulo?: (codigo: string) => void;
 }) {
   return (
     <div className="mt-4 space-y-3">
       {secoes.map((secao) => {
         const Icone = ICONES[secao.icone];
+        const oferta = ofertaDaSecao(secao.id);
         return (
           <section
             key={secao.id}
@@ -358,11 +372,23 @@ export default function Secoes({
               ) : (
                 <div className="rounded-xl border border-base-line bg-base-card p-3.5">
                   <Esqueleto />
-                  <p className="mt-3.5 flex items-center gap-2 border-t border-base-line pt-3 text-[12px] text-texto-mute">
-                    <Clock className="h-3.5 w-3.5 flex-shrink-0 text-texto-dim" />
-                    Liberação programada para{" "}
-                    <span className="font-semibold text-texto">{quandoLibera}</span>
-                  </p>
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-base-line pt-3">
+                    <p className="flex items-center gap-2 text-[12px] text-texto-mute">
+                      <Clock className="h-3.5 w-3.5 flex-shrink-0 text-texto-dim" />
+                      Liberação em{" "}
+                      <span className="font-semibold text-texto">{quandoLibera}</span>
+                    </p>
+                    {onDesbloquearModulo ? (
+                      <button
+                        type="button"
+                        onClick={() => onDesbloquearModulo(oferta.codigo)}
+                        className="inline-flex items-center gap-1 rounded-full border border-zap/35 bg-zap/10 px-3 py-1 text-[11px] font-bold text-zap transition hover:bg-zap hover:text-base"
+                      >
+                        {oferta.rotulo}
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               )}
             </div>

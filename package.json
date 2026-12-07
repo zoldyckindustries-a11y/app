@@ -19,7 +19,8 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "test": "node scripts/testar-liberacao.mjs"
+    "test": "node scripts/testar-liberacao.mjs",
+    "importar": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.dev.vars scripts/importar-perfectpay.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.1",

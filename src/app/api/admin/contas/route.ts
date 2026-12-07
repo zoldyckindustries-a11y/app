@@ -189,7 +189,15 @@ export async function PATCH(req: Request) {
 
   let corpo: {
     telefone?: string;
-    acao?: "liberar_agora" | "alternar_pago" | "alternar_upsell1" | "alternar_upsell2" | "novo_codigo" | "reenviar_email";
+    acao?:
+      | "liberar_agora"
+      | "alternar_pago"
+      | "alternar_upsell1"
+      | "alternar_upsell2"
+      | "novo_codigo"
+      | "reenviar_email"
+      | "editar_nome";
+    nome?: string;
   };
   try {
     corpo = await req.json();
@@ -231,6 +239,19 @@ export async function PATCH(req: Request) {
       origem: new URL(req.url).origin,
     });
     return NextResponse.json({ ok: true, emailEnviado: true });
+  }
+
+  if (corpo.acao === "editar_nome") {
+    const nome = String(corpo.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const atualizada = await db.conta.update({
+      where: { telefone },
+      data: { comprador: nome },
+      select: selecionarCampos(),
+    });
+    return NextResponse.json({
+      ok: true,
+      conta: { ...atualizada, criadoEm: atualizada.criadoEm.getTime() },
+    });
   }
 
   const dados =

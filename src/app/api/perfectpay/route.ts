@@ -3,11 +3,14 @@ import {
   criarLinkAcesso,
   registrarPostback,
   registrarVenda,
+  resolverTelefone,
   retratoPorLid,
   revogarVenda,
 } from "@/lib/conta";
 import { assinaturaEstrita, conferirAssinatura } from "@/lib/assinatura";
-import { bancoConfigurado } from "@/lib/db";
+import { bancoConfigurado, prisma } from "@/lib/db";
+import { Prisma } from "@/generated/prisma/client";
+import { ipDaRequisicao } from "@/lib/sessao";
 import { enviarAcesso } from "@/lib/email";
 import {
   APROVADO,
@@ -36,7 +39,7 @@ export const dynamic = "force-dynamic";
  * PerfectPay e nós conhecemos, e o token confere como segunda camada. Quando
  * o algoritmo da assinatura for confirmado, ele entra como terceira.
  */
-export async function POST(req: Request) {
+async function processar(req: Request): Promise<Response> {
   const url = new URL(req.url);
 
   // 1. Portão. Um postback que aceita qualquer POST é um criador de contas
@@ -127,14 +130,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ erro: "venda sem code ou status" }, { status: 400 });
   }
 
-  const telefone = telefoneDoComprador(p);
   const email = (p.customer?.email ?? "").trim().toLowerCase();
   const oferta = identificarOferta(p);
-  const produtoCode = (p.product?.code ?? p.plan?.code ?? "").trim();
+  const produtoCode = (p.product?.code ?? p.plan?.code ?? "").trim().toUpperCase();
 
   try {
-    // 2. Idempotência. A doc manda tolerar entregas repetidas e avisa para
-    //    não deduplicar só por `code` — a chave é (code, status).
+    // De quem é a venda. Sem telefone no checkout, a conta é achada pelo
+    // e-mail (o login é por e-mail) ou ganha o identificador provisório.
+    const { telefone, provisorio } = await resolverTelefone(telefoneDoComprador(p), email);
+
+    // Idempotência. A doc manda tolerar entregas repetidas e avisa para não
+    // deduplicar só por `code` — a chave é (code, status).
     const novo = await registrarPostback({
       code,
       status,
@@ -149,40 +155,53 @@ export async function POST(req: Request) {
     }
 
     if (!telefone) {
-      // Sem telefone não há chave de conta. Fica registrado em
-      // plataforma_vendas para liberação manual (npm run liberar).
-      console.error("[perfectpay] venda sem telefone utilizável:", code);
-      return NextResponse.json({ ok: true, aviso: "sem telefone" });
+      // Nem telefone nem e-mail: fica em plataforma_vendas para o suporte.
+      console.error("[perfectpay] venda sem telefone nem e-mail:", code);
+      return NextResponse.json({ ok: true, aviso: "sem contato" });
     }
 
-    // 3. Estorno, cancelamento, chargeback: tira o acesso daquela oferta.
+    // Estorno, cancelamento, chargeback: tira o acesso daquela oferta. Para
+    // os adicionais basta o registro acima — o painel descarta a venda
+    // aprovada que tem estorno com o mesmo code.
     if (PERDEU_ACESSO.has(status)) {
-      if (oferta !== "desconhecida") await revogarVenda(telefone, oferta);
+      if (oferta === "principal" || oferta === "upsell1" || oferta === "upsell2") {
+        await revogarVenda(telefone, oferta);
+      }
       return NextResponse.json({ ok: true, revogado: oferta });
     }
 
     if (status !== APROVADO) {
-      // Pendente, em processamento, rejeitado: nada a fazer ainda.
+      // Pendente, em processamento, rejeitado, expirado: nada a fazer.
       return NextResponse.json({ ok: true, ignorado: status });
     }
 
     if (oferta === "desconhecida") {
-      // Não inventa acesso. O payload está salvo: dá para ler o product.code
-      // em plataforma_vendas e configurar a variável de ambiente certa.
-      console.error(
-        `[perfectpay] produto não mapeado (code=${produtoCode}) — ` +
-          "configure PERFECTPAY_PRODUTO_PRINCIPAL/UPSELL1/UPSELL2"
-      );
+      console.error(`[perfectpay] produto não mapeado (code=${produtoCode})`);
       return NextResponse.json({ ok: true, aviso: "produto não mapeado" });
     }
 
-    // 4. O retrato do alvo, quando o lid voltou. Best-effort: a conta não
-    //    pode deixar de ser criada porque o Redis do funil não respondeu.
+    if (oferta !== "principal") {
+      // Adicional comprado. Liga a flag (Tinder/Backup) se a conta existe; o
+      // registro em plataforma_vendas já faz o painel tratar como comprado.
+      // Se a conta ainda não existe, a venda fica guardada com o mesmo
+      // telefone e aparece quando a compra principal chegar.
+      if (oferta === "upsell1" || oferta === "upsell2") {
+        await prisma().conta.updateMany({
+          where: { telefone },
+          data: { [oferta]: true },
+        });
+      }
+      return NextResponse.json({ ok: true, oferta, produto: produtoCode });
+    }
+
+    // O retrato do alvo, quando o lid voltou. Best-effort: a conta não pode
+    // deixar de ser criada porque o Redis do funil não respondeu.
     const lid = lidDoPayload(p);
     const retrato = lid ? await retratoPorLid(lid) : null;
 
     const resultado = await registrarVenda({
       telefone,
+      telefoneProvisorio: provisorio,
       email,
       comprador: p.customer?.full_name ?? "",
       alvoNome: retrato?.nome,
@@ -191,9 +210,7 @@ export async function POST(req: Request) {
       estado: retrato?.estado,
       lid: lid || undefined,
       vendaCode: code,
-      principal: oferta === "principal",
-      upsell1: oferta === "upsell1",
-      upsell2: oferta === "upsell2",
+      principal: true,
     });
 
     if (!resultado) {
@@ -201,8 +218,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ erro: "falha ao gravar" }, { status: 500 });
     }
 
-    // 5. Entrega. Só no primeiro acesso liberado: o upsell que chega depois
-    //    não precisa reenviar as credenciais, a pessoa já está dentro.
+    // Entrega: só quando a conta nasce.
     if (resultado.nova && resultado.conta.pago && email) {
       try {
         const token = await criarLinkAcesso(resultado.conta.telefone);
@@ -214,9 +230,7 @@ export async function POST(req: Request) {
           origem: url.origin,
         });
       } catch (erro) {
-        // O e-mail falhar não pode devolver erro: a PerfectPay reentregaria
-        // e a conta seria reprocessada. O acesso já existe; o redirect e o
-        // suporte cobrem o resto.
+        // O e-mail falhar não pode devolver erro: a PerfectPay reentregaria.
         console.error("[perfectpay] e-mail de acesso falhou:", erro);
       }
     }
@@ -227,6 +241,49 @@ export async function POST(req: Request) {
     // 500 faz a PerfectPay reentregar, que é o comportamento desejado.
     return NextResponse.json({ erro: "falha interna" }, { status: 500 });
   }
+}
+
+/**
+ * Entrada do webhook: processa e grava a chamada em plataforma_webhook_logs
+ * (aceita ou recusada), que é o que o /admin/webhooks mostra. O log nunca
+ * derruba a resposta: se gravar falhar, a PerfectPay recebe o mesmo status.
+ */
+export async function POST(req: Request) {
+  const inicio = Date.now();
+  const corpo = await req.clone().text().catch(() => "");
+  const resposta = await processar(req);
+
+  try {
+    if (bancoConfigurado()) {
+      let payload: Record<string, unknown> | null = null;
+      try {
+        const j = JSON.parse(corpo);
+        if (j && typeof j === "object" && !Array.isArray(j)) payload = j;
+      } catch {}
+      const autorizado = resposta.status !== 401 && resposta.status !== 503;
+      const p = (payload ?? {}) as PayloadPerfectPay;
+      const status = Number(p.sale_status_enum);
+      await prisma().webhookLog.create({
+        data: {
+          ip: ipDaRequisicao(req),
+          httpStatus: resposta.status,
+          resposta: (await resposta.clone().json().catch(() => ({}))) as Prisma.InputJsonValue,
+          code: (p.code ?? "").toString().slice(0, 100) || null,
+          statusVenda: Number.isFinite(status) ? status : null,
+          produtoCode: (p.product?.code ?? "").toString().slice(0, 50) || null,
+          email: (p.customer?.email ?? "").toString().toLowerCase().slice(0, 254) || null,
+          // Chamada recusada é de quem não tem a chave: guarda só um pedaço,
+          // para ninguém encher o banco mandando lixo.
+          payload: autorizado && payload ? (payload as Prisma.InputJsonValue) : undefined,
+          corpoBruto: autorizado ? (payload ? null : corpo.slice(0, 20_000)) : corpo.slice(0, 2_000),
+          duracaoMs: Date.now() - inicio,
+        },
+      });
+    }
+  } catch (erro) {
+    console.error("[perfectpay] não consegui gravar o log do webhook:", erro);
+  }
+  return resposta;
 }
 
 /** Ping para conferir que a rota está de pé sem disparar uma venda falsa. */

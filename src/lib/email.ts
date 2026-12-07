@@ -72,14 +72,14 @@ export async function enviarAcesso(dados: {
 <body style="margin:0;padding:24px;background:#0B141A;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto">
     <tr><td>
-      <p style="margin:0 0 20px;color:#25D366;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase">Detective White</p>
+      <p style="margin:0 0 20px;color:#B8FF00;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase">ZapLens</p>
 
       <h1 style="margin:0 0 12px;color:#E9EDEF;font-size:22px;line-height:1.3;font-weight:700">
         ${nome ? `${escapar(nome)}, seu` : "Seu"} relatório está liberado
       </h1>
       <p style="margin:0 0 24px;color:#AEBAC1;font-size:15px;line-height:1.6">
         A extração foi concluída e o seu acesso está pronto. Toque no botão
-        para abrir ou entre com seu telefone e o código de 4 dígitos abaixo.
+        para abrir ou entre com o seu e-mail.
       </p>
 
       <a href="${escapar(link)}"
@@ -90,16 +90,14 @@ export async function enviarAcesso(dados: {
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;background:#111B21;border:1px solid #2A3942;border-radius:12px">
         <tr><td style="padding:16px">
           ${
-            dados.telefone
-              ? `<p style="margin:0 0 4px;color:#8696A0;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase">Usuário (Telefone)</p>
-          <p style="margin:0 0 14px;color:#E9EDEF;font-size:18px;font-weight:700;font-family:ui-monospace,Menlo,monospace">${escapar(formatarTelefone(dados.telefone))}</p>`
+            dados.email
+              ? `<p style="margin:0 0 4px;color:#8696A0;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase">Usuário (E-mail)</p>
+          <p style="margin:0 0 14px;color:#E9EDEF;font-size:16px;font-weight:700;font-family:ui-monospace,Menlo,monospace;word-break:break-all">${escapar(dados.email)}</p>`
               : ""
           }
-          <p style="margin:0 0 6px;color:#8696A0;font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase">Código de acesso (4 dígitos)</p>
-          <p style="margin:0;color:#E9EDEF;font-size:28px;font-weight:700;letter-spacing:7px;font-family:ui-monospace,Menlo,monospace">${escapar(dados.codigo)}</p>
           <p style="margin:10px 0 0;color:#8696A0;font-size:13px;line-height:1.5">
             Guarde estes dados. Em ${escapar(base.replace(/^https?:\/\//, ""))}/entrar,
-            com o telefone da compra e este código, você acessa seu relatório de
+            com o e-mail da compra, você acessa seu relatório de
             qualquer aparelho.
           </p>
         </td></tr>
@@ -123,9 +121,8 @@ export async function enviarAcesso(dados: {
     "",
     `Abrir: ${link}`,
     "",
-    ...(dados.telefone ? [`Usuário (Telefone): ${formatarTelefone(dados.telefone)}`] : []),
-    `Código de acesso: ${dados.codigo}`,
-    `Use em ${base}/entrar com o telefone da compra, de qualquer aparelho.`,
+    ...(dados.email ? [`Usuário (E-mail): ${dados.email}`] : []),
+    `Use em ${base}/entrar com o e-mail da compra, de qualquer aparelho.`,
   ].join("\n");
 
   const resposta = await fetch(ENDPOINT, {
@@ -137,7 +134,7 @@ export async function enviarAcesso(dados: {
     body: JSON.stringify({
       from: remetente,
       to: [dados.email],
-      subject: "Seu relatório está liberado — código de acesso",
+      subject: "Seu relatório está liberado",
       html,
       text: texto,
     }),

@@ -1,18 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Check,
   Copy,
   KeyRound,
   LogOut,
   Mail,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
   Unlock,
+  Webhook,
 } from "lucide-react";
 import { PRAZO_MS } from "@/lib/config";
 import { mascararTelefone } from "./Campo";
@@ -32,6 +35,7 @@ export interface ContaAdmin {
 
 function formatarTel(d: string): string {
   const n = (d ?? "").replace(/\D/g, "");
+  if (/^00\d{9}$/.test(n)) return "sem telefone";
   if (n.length === 11) return `(${n.slice(0, 2)}) ${n.slice(2, 3)} ${n.slice(3, 7)}-${n.slice(7)}`;
   if (n.length === 10) return `(${n.slice(0, 2)}) ${n.slice(2, 6)}-${n.slice(6)}`;
   return d;
@@ -151,12 +155,14 @@ export default function PainelAdmin({
       | "alternar_upsell2"
       | "novo_codigo"
       | "reenviar_email"
+      | "editar_nome",
+    extra: Record<string, string> = {}
   ) {
     setAvisoLinha("");
     const r = await fetch("/api/admin/contas", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ telefone: tel, acao }),
+      body: JSON.stringify({ telefone: tel, acao, ...extra }),
     });
     const j = await r.json();
     if (!r.ok) {
@@ -172,6 +178,13 @@ export default function PainelAdmin({
         prev.map((c) => (c.telefone === tel ? j.conta : c))
       );
     }
+  }
+
+  function editarNome(c: ContaAdmin) {
+    const sugestao = c.comprador || c.email;
+    const nome = window.prompt(`Nome do cliente (${c.email || formatarTel(c.telefone)}):`, sugestao);
+    if (nome === null) return;
+    executarAcao(c.telefone, "editar_nome", { nome });
   }
 
   async function excluirConta(tel: string) {
@@ -200,13 +213,21 @@ export default function PainelAdmin({
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-zap" />
             <span className="text-[14px] font-bold tracking-tight text-texto">
-              Detective White
+              ZapLens
             </span>
             <span className="rounded-full border border-zap/30 bg-zap/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zap">
               Admin
             </span>
           </div>
 
+          <div className="flex items-center gap-1">
+          <Link
+            href="/admin/webhooks"
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] text-texto-dim transition hover:text-texto"
+          >
+            <Webhook className="h-3.5 w-3.5" />
+            Webhooks
+          </Link>
           <form action="/api/admin/sair" method="post">
             <button
               type="submit"
@@ -216,6 +237,7 @@ export default function PainelAdmin({
               Sair
             </button>
           </form>
+          </div>
         </div>
       </header>
 
@@ -442,8 +464,21 @@ export default function PainelAdmin({
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => editarNome(c)}
+                          className="group mb-1 flex max-w-full items-center gap-1.5 text-left"
+                          title="Editar nome"
+                        >
+                          <span
+                            className="truncate text-[15px] font-bold text-texto"
+                          >
+                            {c.comprador || c.email || "Sem nome"}
+                          </span>
+                          <Pencil className="h-3 w-3 shrink-0 text-texto-dim group-hover:text-texto" />
+                        </button>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[14px] font-bold text-texto">
+                          <span className="font-mono text-[13px] font-semibold text-texto-mute">
                             {formatarTel(c.telefone)}
                           </span>
                           <span className="rounded-md bg-zap/15 px-2 py-0.5 font-mono text-[12px] font-bold tracking-widest text-zap">
@@ -452,7 +487,7 @@ export default function PainelAdmin({
                           <button
                             type="button"
                             onClick={() =>
-                              copiar(`${c.telefone} / ${c.codigo}`, c.telefone)
+                              copiar(`${c.email || c.telefone} / ${c.codigo}`, c.telefone)
                             }
                             className="text-texto-dim hover:text-texto"
                             title="Copiar login e código"
@@ -465,8 +500,9 @@ export default function PainelAdmin({
                           </button>
                         </div>
                         <p className="mt-0.5 truncate text-[12px] text-texto-mute">
-                          {[c.nome || c.comprador, c.email].filter(Boolean).join(" · ") ||
-                            "Sem nome/e-mail"}
+                          {[c.comprador ? c.email : "", c.nome ? `alvo: ${c.nome}` : ""]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </p>
                       </div>
 

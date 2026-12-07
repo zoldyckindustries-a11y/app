@@ -23,6 +23,8 @@ DIRECT_URL="postgresql://USUARIO:SENHA@ep-xxxx.REGIAO.aws.neon.tech/neondb?sslmo
 # ADMIN_SENHA=""
 
 # Links de checkout PerfectPay dos módulos adicionais no painel
+# CHECKOUT_ANTECIPACAO=""
+# PRECO_ANTECIPACAO=""
 # CHECKOUT_VITALICIO=""
 # CHECKOUT_GPSFIND=""
 # CHECKOUT_INSTALENS=""

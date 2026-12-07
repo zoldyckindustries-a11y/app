@@ -49,11 +49,18 @@ model Conta {
   pago         Boolean  @default(false)
   upsell1      Boolean  @default(false)
   upsell2      Boolean  @default(false)
+  /// Comprou sem informar telefone: `telefone` é um identificador com DDD 00
+  /// (inexistente), gerado a partir do e-mail. O login é pelo e-mail.
+  telefoneProvisorio Boolean @default(false) @map("telefone_provisorio")
   vendaCode    String?  @map("venda_code")
   lid          String?
 
   sessoes      Sessao[]
   acessos      Acesso[]
+  gamificacao  Gamificacao?
+  xpEventos    XpEvento[]
+  conquistas   ConquistaUsuario[]
+  missoes      MissaoUsuario[]
 
   @@index([email])
   @@index([alvoTelefone])
@@ -115,4 +122,84 @@ model Tentativa {
 
   @@index([chave, criadaEm])
   @@map("plataforma_tentativas")
+}
+
+/// Estado consolidado de gamificação por conta.
+model Gamificacao {
+  telefone         String   @id
+  xp               Int      @default(0)
+  nivel            Int      @default(1)
+  streakAtual      Int      @default(0) @map("streak_atual")
+  maiorStreak      Int      @default(0) @map("maior_streak")
+  ultimoAcessoDia  String   @default("") @map("ultimo_acesso_dia")
+  diasAtivos       Int      @default(0) @map("dias_ativos")
+  atualizadoEm     DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+  conta            Conta    @relation(fields: [telefone], references: [telefone], onDelete: Cascade)
+
+  @@map("plataforma_gamificacao")
+}
+
+/// Log imutável e idempotente de XP ganho por usuário.
+/// A chave única (telefone, chave) impede XP duplicado pela mesma ação.
+model XpEvento {
+  id        BigInt   @id @default(autoincrement())
+  telefone  String
+  chave     String
+  titulo    String
+  xp        Int
+  criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  conta     Conta    @relation(fields: [telefone], references: [telefone], onDelete: Cascade)
+
+  @@unique([telefone, chave])
+  @@index([telefone, criadoEm(sort: Desc)])
+  @@map("plataforma_xp_eventos")
+}
+
+/// Conquistas (badges) desbloqueadas pelo usuário.
+model ConquistaUsuario {
+  telefone       String
+  conquistaId    String   @map("conquista_id")
+  desbloqueadaEm DateTime @default(now()) @map("desbloqueada_em") @db.Timestamptz(6)
+  conta          Conta    @relation(fields: [telefone], references: [telefone], onDelete: Cascade)
+
+  @@id([telefone, conquistaId])
+  @@map("plataforma_conquistas")
+}
+
+/// Estado das missões por usuário (progresso e resgate de recompensa).
+model MissaoUsuario {
+  telefone     String
+  missaoId     String    @map("missao_id")
+  progresso    Int       @default(0)
+  concluida    Boolean   @default(false)
+  resgatada    Boolean   @default(false)
+  atualizadaEm DateTime  @updatedAt @map("atualizada_em") @db.Timestamptz(6)
+  conta        Conta     @relation(fields: [telefone], references: [telefone], onDelete: Cascade)
+
+  @@id([telefone, missaoId])
+  @@map("plataforma_missoes")
+}
+
+/// Toda chamada recebida em /api/perfectpay — aceita ou recusada — com a
+/// resposta que o sistema deu. É o log do /admin/webhooks.
+model WebhookLog {
+  id          BigInt   @id @default(autoincrement())
+  recebidoEm  DateTime @default(now()) @map("recebido_em") @db.Timestamptz(6)
+  ip          String   @default("")
+  /// Status HTTP devolvido para a PerfectPay.
+  httpStatus  Int      @map("http_status")
+  /// Corpo da resposta (ok, repetido, oferta, erro...).
+  resposta    Json
+  code        String?
+  statusVenda Int?     @map("status_venda")
+  produtoCode String?  @map("produto_code")
+  email       String?
+  /// Corpo recebido. Null quando não era JSON (fica em `corpoBruto`).
+  payload     Json?
+  corpoBruto  String?  @map("corpo_bruto")
+  duracaoMs   Int      @default(0) @map("duracao_ms")
+
+  @@index([recebidoEm(sort: Desc)])
+  @@index([code])
+  @@map("plataforma_webhook_logs")
 }

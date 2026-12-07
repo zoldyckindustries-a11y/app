@@ -63,6 +63,42 @@ export function normalizarTelefone(bruto: string): string {
   return d.length === 10 || d.length === 11 ? d : "";
 }
 
+/**
+ * Conta de quem comprou sem telefone: a chave é "00" + 9 dígitos tirados do
+ * e-mail. DDD 00 não existe, então nunca colide com um número real.
+ */
+export function telefoneEhProvisorio(telefone: string): boolean {
+  return /^00\d{9}$/.test(telefone ?? "");
+}
+
+/** "00" + 9 dígitos do SHA-256 do e-mail. O importador usa a mesma conta. */
+export async function telefoneProvisorio(email: string): Promise<string> {
+  const hex = await sha256(normalizarEmail(email));
+  const n = BigInt("0x" + hex.slice(0, 15)) % BigInt(1_000_000_000);
+  return "00" + String(n).padStart(9, "0");
+}
+
+/**
+ * De quem é a venda: o telefone do checkout; sem ele, a conta que já existe
+ * com aquele e-mail; sem nenhuma, o identificador provisório do e-mail.
+ */
+export async function resolverTelefone(
+  telefone: string,
+  email: string
+): Promise<{ telefone: string; provisorio: boolean }> {
+  const tel = normalizarTelefone(telefone);
+  if (tel) return { telefone: tel, provisorio: false };
+  const mail = normalizarEmail(email);
+  if (!mail) return { telefone: "", provisorio: false };
+  const existente = await prisma().conta.findFirst({
+    where: { email: mail },
+    orderBy: { criadoEm: "asc" },
+    select: { telefone: true, telefoneProvisorio: true },
+  });
+  if (existente) return { telefone: existente.telefone, provisorio: existente.telefoneProvisorio };
+  return { telefone: await telefoneProvisorio(mail), provisorio: true };
+}
+
 export function normalizarEmail(bruto: string): string {
   const e = (bruto ?? "").trim().toLowerCase();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e.length <= 254 ? e : "";
@@ -181,6 +217,43 @@ export async function conferirCodigo(telefone: string, codigo: string): Promise<
 }
 
 /**
+ * Login só com o e-mail: a conta paga mais antiga com aquele e-mail.
+ */
+export async function contaPorEmail(email: string): Promise<Conta | null> {
+  const mail = normalizarEmail(email);
+  if (!mail) return null;
+  const linha = await prisma().conta.findFirst({
+    where: { email: mail, pago: true },
+    orderBy: { criadoEm: "asc" },
+  });
+  return paraConta(linha);
+}
+
+/**
+ * Login por e-mail + código de 4 dígitos.
+ *
+ * O e-mail não é único (a mesma pessoa pode ter comprado com dois telefones),
+ * então confere o código em cada conta paga com aquele e-mail e devolve a
+ * primeira que bater — a mais antiga, que é a compra principal.
+ */
+export async function conferirCodigoPorEmail(email: string, codigo: string): Promise<Conta | null> {
+  const mail = normalizarEmail(email);
+  const cod = apenasDigitos(codigo);
+  if (!mail || cod.length !== 4) return null;
+  const linhas = await prisma().conta.findMany({
+    where: { email: mail, pago: true },
+    orderBy: { criadoEm: "asc" },
+    take: 5,
+  });
+  for (const linha of linhas) {
+    let dif = linha.codigo.length ^ cod.length;
+    for (let i = 0; i < cod.length; i++) dif |= (linha.codigo.charCodeAt(i) || 0) ^ cod.charCodeAt(i);
+    if (dif === 0) return paraConta(linha);
+  }
+  return null;
+}
+
+/**
  * Grava a senha nova e derruba as OUTRAS sessões da conta.
  *
  * Trocar a senha sem encerrar as sessões abertas seria teatro: quem tivesse
@@ -270,6 +343,8 @@ export interface DadosVenda {
   principal?: boolean;
   upsell1?: boolean;
   upsell2?: boolean;
+  /** `telefone` é o identificador provisório (comprou sem telefone). */
+  telefoneProvisorio?: boolean;
 }
 
 /**
@@ -288,7 +363,8 @@ export async function registrarVenda(
   const db = prisma();
   const campos = {
     email: (dados.email ?? "").trim().toLowerCase(),
-    comprador: (dados.comprador ?? "").trim(),
+    // A PerfectPay manda o e-mail no full_name quando o checkout não pede nome.
+    comprador: /@/.test(dados.comprador ?? "") ? "" : (dados.comprador ?? "").trim(),
     nome: (dados.alvoNome ?? "").trim(),
     cidade: (dados.cidade ?? "").trim(),
     estado: (dados.estado ?? "").trim(),
@@ -300,6 +376,7 @@ export async function registrarVenda(
       data: {
         telefone: tel,
         ...campos,
+        telefoneProvisorio: dados.telefoneProvisorio === true,
         codigo: gerarCodigo(),
         pago: dados.principal === true,
         upsell1: dados.upsell1 === true,

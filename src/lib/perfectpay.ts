@@ -83,7 +83,12 @@ export function lidDoPayload(p: PayloadPerfectPay): string {
   return "";
 }
 
-export type Oferta = "principal" | "upsell1" | "upsell2" | "desconhecida";
+/**
+ * `adicional` = produto do catálogo (Vitalício, GPSFind, InstaLens) que não
+ * tem flag própria na conta: fica só em plataforma_vendas, que é de onde o
+ * painel lê o que a pessoa já comprou.
+ */
+export type Oferta = "principal" | "upsell1" | "upsell2" | "adicional" | "desconhecida";
 
 /**
  * Qual oferta foi comprada.
@@ -101,10 +106,8 @@ export function identificarOferta(p: PayloadPerfectPay): Oferta {
   const mapa: [Oferta, string][] = [
     ["principal", process.env.PERFECTPAY_PRODUTO_PRINCIPAL || "PPPBFORA"],
     ["upsell1", process.env.PERFECTPAY_PRODUTO_UPSELL1 || "PPPBFORI"],
-    [
-      "upsell2",
-      process.env.PERFECTPAY_PRODUTO_UPSELL2 || "PPPBFORD,PPPBFORB,PPPBFORC,PPPBFORF",
-    ],
+    ["upsell2", process.env.PERFECTPAY_PRODUTO_UPSELL2 || "PPPBFORD"],
+    ["adicional", process.env.PERFECTPAY_PRODUTO_ADICIONAIS || "PPPBFORB,PPPBFORC,PPPBFORF"],
   ];
 
   for (const [oferta, configurado] of mapa) {
