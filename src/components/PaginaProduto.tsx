@@ -51,6 +51,11 @@ const ESTILO_ICONE = {
     cor: "text-rose-400",
     fundo: "bg-rose-500/15",
   },
+  escudo: {
+    Icone: ShieldCheck,
+    cor: "text-sky-400",
+    fundo: "bg-sky-500/15",
+  },
 } as const;
 
 function montarUrl(
@@ -264,6 +269,42 @@ function PreviaBloqueada({
             ))}
           </div>
           <SobreposicaoBloqueio texto="Perfis ocultos bloqueados" />
+        </div>
+      </div>
+    );
+  }
+
+  if (codigo === "PPU38CQI9HC") {
+    // Proteção Anti-Alerta
+    return (
+      <div className="relative overflow-hidden rounded-2xl border border-base-line bg-base-raise p-4">
+        <div className="flex items-center justify-between pb-3">
+          <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-texto">
+            <ShieldCheck className="h-4 w-4 text-sky-400" />
+            Blindagem Anti-Alerta
+          </span>
+          <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-300">
+            Modo Invisível
+          </span>
+        </div>
+
+        <div className="relative space-y-2">
+          <div className="space-y-2 blur-[4px] select-none pointer-events-none">
+            {[
+              "Supressão de aviso de novo acesso Web",
+              "Ocultamento de sincronização em segundo plano",
+              "Mascara de sessão ativa no aparelho alvo",
+            ].map((item) => (
+              <div
+                key={item}
+                className="flex items-center justify-between rounded-xl border border-base-line bg-base-card px-3.5 py-2.5 text-[12px]"
+              >
+                <span className="font-semibold text-texto">{item}</span>
+                <span className="text-sky-400">Ativo</span>
+              </div>
+            ))}
+          </div>
+          <SobreposicaoBloqueio texto="Proteção Anti-Alerta bloqueada" />
         </div>
       </div>
     );

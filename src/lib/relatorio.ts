@@ -192,7 +192,7 @@ export function montarRelatorio(
   const codigosSet = new Set(
     (compras.codigos ?? []).map((c) => c.trim().toUpperCase())
   );
-  const vitalicio = codigosSet.has("PPPBFORB");
+  const vitalicio = codigosSet.has("PPPBFORB") || codigosSet.has("PPU38CQHTJ4");
   const liberacao = calcularLiberacao(
     vitalicio ? agora - 8 * 86_400_000 : criadoEm,
     agora
@@ -201,8 +201,14 @@ export function montarRelatorio(
 
   const temOrigem = (origem: Origem) =>
     origem === "principal" ||
-    (origem === "upsell1" && (compras.upsell1 === true || codigosSet.has("PPPBFORI"))) ||
-    (origem === "upsell2" && (compras.upsell2 === true || codigosSet.has("PPPBFORD"))) ||
+    (origem === "upsell1" &&
+      (compras.upsell1 === true ||
+        codigosSet.has("PPPBFORI") ||
+        codigosSet.has("PPU38CQHTJO"))) ||
+    (origem === "upsell2" &&
+      (compras.upsell2 === true ||
+        codigosSet.has("PPPBFORD") ||
+        codigosSet.has("PPU38CQHTJ8"))) ||
     (origem === "instalens" && codigosSet.has("PPPBFORF"));
 
   const secoes: SecaoRenderizada[] = SECOES
@@ -211,10 +217,14 @@ export function montarRelatorio(
     // esqueleto trancado.
     .filter((secao) => temOrigem(secao.origem))
     .map((secao) => {
-      const gpsComprado = secao.id === "localizacao" && codigosSet.has("PPPBFORC");
+      const gpsComprado =
+        secao.id === "localizacao" &&
+        (codigosSet.has("PPPBFORC") || codigosSet.has("PPU38CQHTJ6"));
       const backupComprado =
         (secao.id === "apagadas" || secao.id === "midia" || secao.id === "audios") &&
-        (compras.upsell2 === true || codigosSet.has("PPPBFORD"));
+        (compras.upsell2 === true ||
+          codigosSet.has("PPPBFORD") ||
+          codigosSet.has("PPU38CQHTJ8"));
       const aberta = secao.previa || liberacao.completo || gpsComprado || backupComprado;
       return {
         ...secao,

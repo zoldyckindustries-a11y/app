@@ -105,9 +105,13 @@ export function identificarOferta(p: PayloadPerfectPay): Oferta {
 
   const mapa: [Oferta, string][] = [
     ["principal", process.env.PERFECTPAY_PRODUTO_PRINCIPAL || "PPPBFORA"],
-    ["upsell1", process.env.PERFECTPAY_PRODUTO_UPSELL1 || "PPPBFORI"],
-    ["upsell2", process.env.PERFECTPAY_PRODUTO_UPSELL2 || "PPPBFORD"],
-    ["adicional", process.env.PERFECTPAY_PRODUTO_ADICIONAIS || "PPPBFORB,PPPBFORC,PPPBFORF"],
+    ["upsell1", process.env.PERFECTPAY_PRODUTO_UPSELL1 || "PPPBFORI,PPU38CQHTJO"],
+    ["upsell2", process.env.PERFECTPAY_PRODUTO_UPSELL2 || "PPPBFORD,PPU38CQHTJ8"],
+    [
+      "adicional",
+      process.env.PERFECTPAY_PRODUTO_ADICIONAIS ||
+        "PPPBFORB,PPPBFORC,PPPBFORF,PPU38CQHTJ4,PPU38CQHTJ6,PPU38CQI9HC",
+    ],
   ];
 
   for (const [oferta, configurado] of mapa) {

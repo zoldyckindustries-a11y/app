@@ -75,6 +75,7 @@ export default function AbaInicio({
     insta: { Icone: Instagram, cor: "text-pink-400", fundo: "bg-pink-500/15" },
     backup: { Icone: HardDriveDownload, cor: "text-zap", fundo: "bg-zap/15" },
     tinder: { Icone: Flame, cor: "text-rose-400", fundo: "bg-rose-500/15" },
+    escudo: { Icone: CheckCircle2, cor: "text-sky-400", fundo: "bg-sky-500/15" },
   } as const;
 
   // Anel SVG circular

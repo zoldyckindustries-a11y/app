@@ -48,6 +48,13 @@ const ESTILO_ICONE = {
     borda: "border-rose-500/30",
     badge: "bg-rose-500/15 text-rose-300",
   },
+  escudo: {
+    Icone: LockOpen,
+    cor: "text-sky-400",
+    fundo: "bg-sky-500/15",
+    borda: "border-sky-500/30",
+    badge: "bg-sky-500/15 text-sky-300",
+  },
 } as const;
 
 function montarUrlCheckout(

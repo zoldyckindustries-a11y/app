@@ -1,12 +1,13 @@
 // Catálogo dos módulos adicionais (upsells) exibidos dentro do painel.
-// Os códigos correspondem aos produtos cadastrados na PerfectPay.
+// Os códigos correspondem aos produtos/planos cadastrados na PerfectPay.
 
 export type CodigoAdicional =
   | "PPPBFORB"
   | "PPPBFORC"
   | "PPPBFORF"
   | "PPPBFORD"
-  | "PPPBFORI";
+  | "PPPBFORI"
+  | "PPU38CQI9HC";
 
 export interface ProdutoAdicional {
   codigo: CodigoAdicional;
@@ -14,7 +15,7 @@ export interface ProdutoAdicional {
   subtitulo: string;
   destaque: string;
   beneficios: string[];
-  icone: "vitalicio" | "gps" | "insta" | "backup" | "tinder";
+  icone: "vitalicio" | "gps" | "insta" | "backup" | "tinder" | "escudo";
   /** Link de checkout da PerfectPay (plano do produto). A env sobrescreve. */
   checkout: string;
   envCheckout: string;
@@ -35,10 +36,26 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Atualizações contínuas de backup e novos registros",
     ],
     icone: "vitalicio",
-    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR283",
+    checkout: "https://go.perfectpay.com.br/PPU38CQHTJ4",
     preco: "R$ 9,90",
     envCheckout: "CHECKOUT_VITALICIO",
     envPreco: "PRECO_VITALICIO",
+  },
+  {
+    codigo: "PPU38CQI9HC",
+    titulo: "Proteção Anti-Alerta | Modo Invisível",
+    subtitulo: "Blindagem total contra notificações no aparelho alvo",
+    destaque: "Sigilo absoluto",
+    beneficios: [
+      "Impede qualquer alerta de login ou sessão web no celular monitorado",
+      "Oculta notificações de espelhamento e sincronização de backup",
+      "Camada extra de anonimato durante toda a investigação",
+    ],
+    icone: "escudo",
+    checkout: "https://go.perfectpay.com.br/PPU38CQI9HC",
+    preco: "R$ 19,90",
+    envCheckout: "CHECKOUT_ANTIALERTA",
+    envPreco: "PRECO_ANTIALERTA",
   },
   {
     codigo: "PPPBFORC",
@@ -51,10 +68,26 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Histórico completo de trajetos dos últimos 30 dias",
     ],
     icone: "gps",
-    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR284",
+    checkout: "https://go.perfectpay.com.br/PPU38CQHTJ6",
     preco: "R$ 14,90",
     envCheckout: "CHECKOUT_GPSFIND",
     envPreco: "PRECO_GPSFIND",
+  },
+  {
+    codigo: "PPPBFORD",
+    titulo: "Recuperação Completa de Backup",
+    subtitulo: "Arquivos ocultos, fotos e mídias 1x",
+    destaque: "Arquivos ocultos",
+    beneficios: [
+      "Fotos e vídeos removidos da galeria do aparelho",
+      "Mídias de visualização única (1x) restauradas",
+      "Registro completo de chamadas de voz apagadas",
+    ],
+    icone: "backup",
+    checkout: "https://go.perfectpay.com.br/PPU38CQHTJ8",
+    preco: "R$ 17,90",
+    envCheckout: "CHECKOUT_BACKUP",
+    envPreco: "PRECO_BACKUP",
   },
   {
     codigo: "PPPBFORF",
@@ -73,22 +106,6 @@ export const ADICIONAIS: ProdutoAdicional[] = [
     envPreco: "PRECO_INSTALENS",
   },
   {
-    codigo: "PPPBFORD",
-    titulo: "Recuperação Completa de Backup",
-    subtitulo: "Arquivos ocultos, fotos e mídias 1x",
-    destaque: "Arquivos ocultos",
-    beneficios: [
-      "Fotos e vídeos removidos da galeria do aparelho",
-      "Mídias de visualização única (1x) restauradas",
-      "Registro completo de chamadas de voz apagadas",
-    ],
-    icone: "backup",
-    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR285",
-    preco: "R$ 17,90",
-    envCheckout: "CHECKOUT_BACKUP",
-    envPreco: "PRECO_BACKUP",
-  },
-  {
     codigo: "PPPBFORI",
     titulo: "Tinder Search | Radar de Perfis Ocultos",
     subtitulo: "Varredura em apps de relacionamento",
@@ -99,7 +116,7 @@ export const ADICIONAIS: ProdutoAdicional[] = [
       "Raio aproximado de uso e região de atividade",
     ],
     icone: "tinder",
-    checkout: "https://checkout.perfectpay.com.br/pay/PPLQQR28G",
+    checkout: "https://go.perfectpay.com.br/PPU38CQHTJO",
     preco: "R$ 47,90",
     envCheckout: "CHECKOUT_TINDER",
     envPreco: "PRECO_TINDER",
@@ -123,9 +140,11 @@ export function montarAdicionaisPainel(comprados: {
   return ADICIONAIS.map((item) => {
     const adquirido =
       set.has(item.codigo) ||
-      (item.codigo === "PPPBFORI" && comprados.upsell1 === true) ||
-      (item.codigo === "PPPBFORD" && comprados.upsell2 === true) ||
-      (item.codigo === "PPPBFORB" && comprados.completo === true && set.has("PPPBFORB"));
+      (item.codigo === "PPPBFORI" && (comprados.upsell1 === true || set.has("PPU38CQHTJO"))) ||
+      (item.codigo === "PPPBFORD" && (comprados.upsell2 === true || set.has("PPU38CQHTJ8"))) ||
+      (item.codigo === "PPPBFORC" && set.has("PPU38CQHTJ6")) ||
+      (item.codigo === "PPPBFORB" &&
+        ((comprados.completo === true && set.has("PPPBFORB")) || set.has("PPU38CQHTJ4")));
 
     const checkoutUrl = (process.env[item.envCheckout] ?? "").trim() || item.checkout;
     const preco = (process.env[item.envPreco] ?? "").trim() || item.preco;
