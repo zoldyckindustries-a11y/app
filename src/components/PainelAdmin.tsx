@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  BarChart3,
   Check,
   Copy,
   KeyRound,
@@ -221,6 +222,13 @@ export default function PainelAdmin({
           </div>
 
           <div className="flex items-center gap-1">
+          <Link
+            href="/admin/analytics"
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] text-texto-dim transition hover:text-texto"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Analytics
+          </Link>
           <Link
             href="/admin/webhooks"
             className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] text-texto-dim transition hover:text-texto"

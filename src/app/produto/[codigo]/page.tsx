@@ -1,6 +1,8 @@
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import PaginaProduto from "@/components/PaginaProduto";
 import { montarAdicionaisPainel } from "@/lib/adicionais";
+import { registrarEvento } from "@/lib/analytics";
 import { bancoConfigurado, prisma } from "@/lib/db";
 import { sincronizarGamificacao } from "@/lib/gamificacao";
 import { calcularLiberacao } from "@/lib/liberacao";
@@ -18,8 +20,10 @@ function formatarTelefone(digitos: string): string {
 
 export default async function RotaProduto({
   params,
+  searchParams,
 }: {
   params: Promise<{ codigo: string }>;
+  searchParams: Promise<{ origem?: string }>;
 }) {
   const conta = await contaAtual();
   if (!conta) redirect("/entrar");
@@ -48,6 +52,13 @@ export default async function RotaProduto({
 
   const produto = adicionais.find((p) => p.codigo === codigoNorm);
   if (!produto) notFound();
+
+  const { origem } = await searchParams;
+  registrarEvento("produto", await headers(), {
+    conta,
+    produto: produto.codigo,
+    origem: origem === "email" ? "email" : "painel",
+  });
 
   // Registra inspeção do módulo para XP/missão (idempotente no servidor)
   await sincronizarGamificacao(

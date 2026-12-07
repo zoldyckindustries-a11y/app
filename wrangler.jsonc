@@ -48,6 +48,17 @@
 		"binding": "IMAGES"
 	},
 
+	// Analytics (logins, cliques no e-mail, produtos abertos). Só o /admin lê.
+	// Migrations: npx wrangler d1 migrations apply app-analytics --remote
+	"d1_databases": [
+		{
+			"binding": "ANALYTICS",
+			"database_name": "app-analytics",
+			"database_id": "5b15b894-13dd-4227-8f17-a1ff99ba12cc",
+			"migrations_dir": "migrations-analytics"
+		}
+	],
+
 	// Worker de teste: `npm run deploy:teste`. Sobe como "app-teste", em
 	// app.zplens.online e na URL .workers.dev, com segredos próprios
 	// (npx wrangler secret put DATABASE_URL --env teste).
@@ -61,7 +72,15 @@
 			"services": [
 				{ "binding": "WORKER_SELF_REFERENCE", "service": "app-teste" }
 			],
-			"images": { "binding": "IMAGES" }
+			"images": { "binding": "IMAGES" },
+			"d1_databases": [
+				{
+					"binding": "ANALYTICS",
+					"database_name": "app-teste-analytics",
+					"database_id": "d8fef8ec-22e1-4303-a581-4432580a7833",
+					"migrations_dir": "migrations-analytics"
+				}
+			]
 		}
 	}
 

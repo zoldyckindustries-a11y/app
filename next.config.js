@@ -49,3 +49,11 @@ const nextConfig = {
 };
 
 module.exports = nextConfig;
+
+// `next dev`: deixa getCloudflareContext() funcionar localmente, com os
+// bindings do wrangler.jsonc (o D1 de analytics vira um SQLite local em
+// .wrangler/). Rode `npx wrangler d1 migrations apply app-analytics --local`
+// uma vez para criar a tabela.
+if (process.argv.includes("dev")) {
+  require("@opennextjs/cloudflare").initOpenNextCloudflareForDev();
+}

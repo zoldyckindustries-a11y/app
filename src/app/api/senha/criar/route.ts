@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { registrarEvento } from "@/lib/analytics";
 import { COOKIE_SESSAO } from "@/lib/config";
 import {
   bloqueado,
@@ -76,6 +77,7 @@ export async function POST(req: Request) {
     await limparFalhas(chaves[0]);
 
     const token = await criarSessao(conta.telefone);
+    registrarEvento("senha", req.headers, { conta });
     const resposta = NextResponse.json({ ok: true });
     resposta.cookies.set(
       COOKIE_SESSAO,

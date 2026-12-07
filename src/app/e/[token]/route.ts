@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { registrarEvento } from "@/lib/analytics";
 import { COOKIE_SESSAO } from "@/lib/config";
 import { contaPorLinkAcesso, criarSessao } from "@/lib/conta";
 import { bancoConfigurado } from "@/lib/db";
@@ -16,6 +17,10 @@ export const dynamic = "force-dynamic";
  *
  * É um route handler, e não uma página, porque só aqui dá para gravar o
  * cookie de sessão no Next 15.
+ *
+ * `?p=<CODIGO>` leva direto para a página daquele produto em vez do
+ * relatório — é o que os e-mails de oferta usam. Todo clique fica no
+ * analytics do /admin.
  */
 export async function GET(
   req: Request,
@@ -36,7 +41,23 @@ export async function GET(
     }
 
     const sessao = await criarSessao(conta.telefone);
-    const resposta = NextResponse.redirect(new URL("/relatorio", url));
+
+    const produto = (url.searchParams.get("p") ?? "")
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 32);
+    registrarEvento("link_email", req.headers, {
+      conta,
+      produto: produto || null,
+      origem: "email",
+    });
+
+    const destino = produto
+      ? new URL(`/produto/${produto}`, url)
+      : new URL("/relatorio", url);
+    if (produto) destino.searchParams.set("origem", "email");
+    const resposta = NextResponse.redirect(destino);
     resposta.cookies.set(
       COOKIE_SESSAO,
       sessao,

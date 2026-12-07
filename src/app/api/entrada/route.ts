@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { registrarEvento } from "@/lib/analytics";
 import { COOKIE_SESSAO } from "@/lib/config";
 import {
   contaPorAlvo,
@@ -53,6 +54,7 @@ export async function GET(req: Request) {
     }
 
     const token = await criarSessao(conta.telefone);
+    registrarEvento("entrada_auto", req.headers, { conta });
     const destino = new URL("/relatorio", url);
     // `novo=1` mostra o código em destaque. Esta rota é o pouso pós-compra,
     // que é exatamente o momento de a pessoa anotá-lo; depois ele continua
