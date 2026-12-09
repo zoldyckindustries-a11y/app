@@ -203,3 +203,14 @@ model WebhookLog {
   @@index([code])
   @@map("plataforma_webhook_logs")
 }
+
+/// Cache das consultas do InstaLens (Apify) para economizar créditos.
+/// Armazena o perfil normalizado e as fotos convertidas em base64 (data URI).
+model CacheInstagram {
+  username     String   @id
+  dados        Json
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm DateTime @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+
+  @@map("plataforma_instagram_cache")
+}

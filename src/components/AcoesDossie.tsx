@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Printer, RefreshCw } from "lucide-react";
+import { Button } from "@/components/zl/ZapLensDS";
 
 /**
- * Ações rápidas do dossiê: simular nova verificação de sincronização e
- * exportar o relatório via impressão/PDF do navegador.
+ * Ações rápidas do dossiê: nova verificação de sincronização e exportação PDF.
  */
 export default function AcoesDossie({
   ultimaSincronizacaoInicial,
@@ -33,34 +32,41 @@ export default function AcoesDossie({
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-base-line pt-3 print:hidden">
-      <p className="text-[11px] text-texto-dim">
-        Última sincronização:{" "}
-        <span className="font-medium text-texto-mute">{sincTexto}</span>
-      </p>
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={verificarAgora}
+    <div
+      className="zl-row-between print:hidden"
+      style={{
+        flexWrap: "wrap",
+        gap: "var(--space-2)",
+        paddingTop: "var(--space-3)",
+        borderTop: "1px solid rgba(15,15,13,0.14)",
+      }}
+    >
+      <span className="data" style={{ opacity: 0.78 }}>
+        SINCRONIZAÇÃO: <strong>{sincTexto}</strong>
+      </span>
+      <div className="zl-row">
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={atualizado ? "check" : "foco"}
           disabled={verificando}
-          className="flex items-center gap-1.5 rounded-lg border border-base-line bg-base-panel px-2.5 py-1.5 text-[11.5px] font-medium text-texto-mute transition hover:border-zap/40 hover:text-texto disabled:opacity-60"
+          onClick={verificarAgora}
         >
-          {atualizado ? (
-            <Check className="h-3 w-3 text-zap" />
-          ) : (
-            <RefreshCw className={`h-3 w-3 ${verificando ? "animate-spin text-zap" : ""}`} />
-          )}
-          {verificando ? "Verificando..." : atualizado ? "Sincronizado" : "Atualizar"}
-        </button>
+          {verificando
+            ? "Verificando..."
+            : atualizado
+              ? "Sincronizado"
+              : "Atualizar"}
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="relatorio"
           onClick={() => window.print()}
-          className="flex items-center gap-1.5 rounded-lg border border-base-line bg-base-panel px-2.5 py-1.5 text-[11.5px] font-medium text-texto-mute transition hover:border-base-line/80 hover:text-texto"
         >
-          <Printer className="h-3 w-3" />
           Exportar PDF
-        </button>
+        </Button>
       </div>
     </div>
   );

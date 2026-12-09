@@ -1,83 +1,142 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  CheckCheck,
-  Clock,
-  Eye,
-  Forward,
-  HardDrive,
-  Image as ImageIcon,
-  MessageCircle,
-  Mic,
-  Pause,
-  Play,
-  ShieldCheck,
-  Trash2,
-  Video,
-  X,
-} from "lucide-react";
 import type { Bloco, DadosConversa } from "@/lib/conteudo-exemplo";
+import { Brackets, Button, Icon, Tag, type IconName } from "@/components/zl/ZapLensDS";
 
 /* ───────────────────────────── conversas ────────────────────────────── */
 
 export function ConversaView({ conversa }: { conversa: DadosConversa }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-base-line">
-      <div className="flex items-center gap-2.5 bg-base-panel px-3 py-2.5">
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-base-line">
-          <MessageCircle className="h-4 w-4 text-texto-dim" />
+    <div
+      style={{
+        overflow: "hidden",
+        borderRadius: "var(--radius-md)",
+        border: "1px solid var(--line)",
+        background: "var(--surface-2)",
+      }}
+    >
+      <div
+        className="zl-row-between"
+        style={{
+          padding: "10px 12px",
+          background: "var(--surface-1)",
+          borderBottom: "1px solid var(--line)",
+        }}
+      >
+        <div className="zl-row" style={{ minWidth: 0 }}>
+          <span
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: "var(--radius-sm)",
+              background: "var(--surface-2)",
+              border: "1px solid var(--line)",
+              display: "grid",
+              placeItems: "center",
+              flexShrink: 0,
+            }}
+          >
+            <Icon name="perfil" size={16} color="var(--ink-muted)" />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div className="body-strong" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {conversa.contato}
+            </div>
+            <div className="data zl-faint">
+              {conversa.status || conversa.quando}
+            </div>
+          </div>
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-texto">
-            {conversa.contato}
-          </p>
-          <p className="truncate text-[11px] text-texto-dim">
-            {conversa.status || conversa.quando}
-          </p>
-        </div>
-        <span className="flex-shrink-0 rounded-md bg-zap/15 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-zap">
-          Recuperada
-        </span>
+        <Tag tone="trace">Recuperada</Tag>
       </div>
 
-      <div className="papel-conversa space-y-1.5 px-3 py-3.5">
+      <div
+        className="zl-stack"
+        style={{
+          padding: "var(--space-3)",
+          gap: "var(--space-2)",
+          backgroundImage:
+            "radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px)",
+          backgroundSize: "14px 14px",
+        }}
+      >
         {conversa.mensagens.map((m, i) => {
           const meu = m.de === "alvo";
           return (
             <div key={i}>
               {m.divisor ? (
-                <div className="my-2 flex justify-center">
-                  <span className="rounded-md bg-base-panel/90 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-texto-dim">
-                    {m.divisor}
-                  </span>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "center",
+                    margin: "8px 0",
+                  }}
+                >
+                  <Tag tone="neutral">{m.divisor}</Tag>
                 </div>
               ) : null}
-              <div className={`flex ${meu ? "justify-end" : "justify-start"}`}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: meu ? "flex-end" : "flex-start",
+                }}
+              >
                 <div
-                  className={`relative max-w-[85%] rounded-lg px-2.5 py-1.5 ${
-                    meu ? "bg-zap-deep" : "bg-base-panel"
-                  } ${m.recuperada ? "ring-1 ring-alerta/45" : ""}`}
+                  style={{
+                    maxWidth: "85%",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "8px 10px",
+                    background: meu ? "var(--surface-3)" : "var(--surface-1)",
+                    border: m.recuperada
+                      ? "1px solid var(--stamp)"
+                      : "1px solid var(--line)",
+                  }}
                 >
                   {m.recuperada ? (
-                    <p className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-alerta">
-                      <Trash2 className="h-2.5 w-2.5" />
-                      Apagada · restaurada
-                    </p>
+                    <div
+                      className="eyebrow"
+                      style={{
+                        color: "var(--stamp)",
+                        marginBottom: 4,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      <Icon name="alerta" size={11} color="var(--stamp)" />
+                      APAGADA · RESTAURADA
+                    </div>
                   ) : null}
                   {m.encaminhada ? (
-                    <p className="mb-0.5 flex items-center gap-1 text-[10px] italic text-texto-dim">
-                      <Forward className="h-2.5 w-2.5" />
-                      Encaminhada
-                    </p>
+                    <div className="eyebrow zl-faint" style={{ marginBottom: 2 }}>
+                      ENCAMINHADA
+                    </div>
                   ) : null}
-                  <p className="whitespace-pre-line break-words text-[13.5px] leading-snug text-texto">
+                  <p
+                    className="body"
+                    style={{
+                      margin: 0,
+                      whiteSpace: "pre-line",
+                      wordBreak: "break-word",
+                    }}
+                  >
                     {m.texto}
                   </p>
-                  <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-texto-dim">
-                    {m.hora}
-                    {meu ? <CheckCheck className="h-3 w-3 text-tick" /> : null}
-                  </p>
+                  <div
+                    className="data zl-faint"
+                    style={{
+                      marginTop: 4,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                      gap: 4,
+                      fontSize: 10.5,
+                    }}
+                  >
+                    <span>{m.hora}</span>
+                    {meu ? <Icon name="check" size={11} color="var(--trace)" /> : null}
+                  </div>
                 </div>
               </div>
             </div>
@@ -86,7 +145,15 @@ export function ConversaView({ conversa }: { conversa: DadosConversa }) {
       </div>
 
       {conversa.nota ? (
-        <p className="border-t border-base-line bg-base-raise px-3 py-2.5 text-[11.5px] leading-relaxed text-texto-dim">
+        <p
+          className="small zl-muted"
+          style={{
+            margin: 0,
+            padding: "10px 12px",
+            borderTop: "1px solid var(--line)",
+            background: "var(--surface-1)",
+          }}
+        >
           {conversa.nota}
         </p>
       ) : null}
@@ -104,31 +171,25 @@ export function ConversasAbas({
   if (!abaAtual) return null;
 
   return (
-    <div className="space-y-2.5">
+    <div className="zl-stack" style={{ gap: "var(--space-2)" }}>
       <div
-        className="sem-barra flex gap-1.5 overflow-x-auto pb-0.5"
+        className="zl-chips"
         role="tablist"
         aria-label="Conversas recuperadas"
       >
-        {bloco.abas.map((aba, i) => {
-          const selecionada = i === ativa;
-          return (
-            <button
-              key={aba.rotulo}
-              type="button"
-              role="tab"
-              aria-selected={selecionada}
-              onClick={() => setAtiva(i)}
-              className={`flex-shrink-0 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-medium transition ${
-                selecionada
-                  ? "border-zap/40 bg-zap/15 text-zap"
-                  : "border-base-line bg-base-panel text-texto-dim hover:text-texto"
-              }`}
-            >
-              {aba.rotulo}
-            </button>
-          );
-        })}
+        {bloco.abas.map((aba, i) => (
+          <button
+            key={aba.rotulo}
+            type="button"
+            role="tab"
+            aria-selected={i === ativa}
+            onClick={() => setAtiva(i)}
+            className="zl-chip"
+            data-active={i === ativa}
+          >
+            {aba.rotulo}
+          </button>
+        ))}
       </div>
       <ConversaView conversa={abaAtual.conversa} />
     </div>
@@ -137,12 +198,15 @@ export function ConversasAbas({
 
 /* ────────────────────────────── galeria ─────────────────────────────── */
 
-const FORMATO = {
-  foto: { rotulo: "Foto", Icone: ImageIcon },
-  video: { rotulo: "Vídeo", Icone: Video },
-  audio: { rotulo: "Áudio", Icone: Mic },
-  unica: { rotulo: "Visualização única", Icone: Eye },
-} as const;
+const FORMATO: Record<
+  Extract<Bloco, { tipo: "galeria" }>["itens"][number]["formato"],
+  { rotulo: string; icon: IconName }
+> = {
+  foto: { rotulo: "Foto", icon: "foco" },
+  video: { rotulo: "Vídeo", icon: "produtos" },
+  audio: { rotulo: "Áudio", icon: "lupa" },
+  unica: { rotulo: "Visualização única", icon: "alerta" },
+};
 
 type ItemGaleria = Extract<Bloco, { tipo: "galeria" }>["itens"][number];
 
@@ -163,43 +227,94 @@ export function GaleriaInterativa({
   }, [selecionado]);
 
   return (
-    <div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className="zl-stack" style={{ gap: "var(--space-3)" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(145px, 1fr))",
+          gap: "var(--space-2)",
+        }}
+      >
         {bloco.itens.map((item, i) => {
-          const { rotulo, Icone } = FORMATO[item.formato];
+          const { rotulo, icon } = FORMATO[item.formato];
           const unica = item.formato === "unica";
           return (
             <button
               key={i}
               type="button"
               onClick={() => setSelecionado(item)}
-              className="group overflow-hidden rounded-xl border border-base-line bg-base-raise text-left transition hover:border-zap/40"
+              style={{
+                overflow: "hidden",
+                borderRadius: "var(--radius-sm)",
+                border: unica
+                  ? "1px solid var(--stamp)"
+                  : "1px solid var(--line)",
+                background: "var(--surface-2)",
+                textAlign: "left",
+                padding: 0,
+                cursor: "pointer",
+                color: "var(--ink)",
+              }}
             >
-              <div className="malha relative flex h-20 items-center justify-center bg-base-panel">
-                <Icone
-                  className={`h-6 w-6 transition group-hover:scale-110 ${
-                    unica ? "text-alerta" : "text-texto-dim"
-                  }`}
+              <div
+                style={{
+                  position: "relative",
+                  height: 76,
+                  display: "grid",
+                  placeItems: "center",
+                  background: "var(--surface-3)",
+                  backgroundImage:
+                    "radial-gradient(color-mix(in srgb, var(--ink) 12%, transparent) 1px, transparent 1px)",
+                  backgroundSize: "10px 10px",
+                }}
+              >
+                <Icon
+                  name={icon}
+                  size={22}
+                  color={unica ? "var(--stamp)" : "var(--ink-muted)"}
                 />
                 {unica ? (
-                  <span className="absolute right-1.5 top-1.5 rounded bg-alerta/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-alerta">
-                    1x
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: 6,
+                      right: 6,
+                    }}
+                  >
+                    <Tag tone="stamp">1X</Tag>
                   </span>
                 ) : null}
               </div>
-              <div className="px-2.5 py-2">
-                <p className="truncate text-[12px] font-semibold text-texto">
+              <div style={{ padding: "8px 10px", display: "grid", gap: 2 }}>
+                <div
+                  className="body-strong"
+                  style={{
+                    fontSize: 12.5,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
                   {item.rotulo}
-                </p>
-                <p className="mt-0.5 text-[10.5px] text-texto-dim">{rotulo}</p>
-                <p className="mt-1 flex items-center gap-1 text-[10.5px] text-texto-dim">
-                  <Clock className="h-2.5 w-2.5 flex-shrink-0" />
-                  <span className="truncate">{item.hora}</span>
-                </p>
+                </div>
+                <div className="eyebrow zl-faint" style={{ fontSize: 9.5 }}>
+                  {rotulo}
+                </div>
+                <div className="data zl-muted" style={{ fontSize: 11 }}>
+                  {item.hora}
+                </div>
                 {item.origem ? (
-                  <p className="mt-0.5 truncate text-[10.5px] text-texto-dim">
+                  <div
+                    className="data zl-faint"
+                    style={{
+                      fontSize: 10.5,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
                     {item.origem}
-                  </p>
+                  </div>
                 ) : null}
               </div>
             </button>
@@ -208,87 +323,115 @@ export function GaleriaInterativa({
       </div>
 
       {bloco.nota ? (
-        <p className="mt-3 text-[12px] leading-relaxed text-texto-dim">
+        <p className="small zl-muted" style={{ margin: 0 }}>
           {bloco.nota}
         </p>
       ) : null}
 
       {selecionado ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center"
+          className="zl-modal-scrim"
           onClick={() => setSelecionado(null)}
           role="dialog"
           aria-modal="true"
           aria-label="Metadados da mídia restaurada"
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-base-line bg-base-raise p-4 shadow-2xl"
+            className="zl-modal-sheet"
+            style={{ position: "relative", padding: "var(--space-5)" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-base-line pb-3">
+            <Brackets color="var(--line-strong)" size={10} />
+            <div
+              className="zl-row-between"
+              style={{
+                paddingBottom: "var(--space-3)",
+                borderBottom: "1px solid var(--line)",
+              }}
+            >
               <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-wider text-zap">
-                  Registro de mídia restaurada
-                </p>
-                <h3 className="mt-0.5 text-[15px] font-bold text-texto">
+                <div className="eyebrow" style={{ color: "var(--signal-ink)" }}>
+                  REGISTRO DE MÍDIA RESTAURADA
+                </div>
+                <h3 className="heading" style={{ margin: "4px 0 0" }}>
                   {selecionado.rotulo}
                 </h3>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setSelecionado(null)}
-                className="rounded-lg p-1 text-texto-dim transition hover:bg-base-panel hover:text-texto"
-                aria-label="Fechar"
               >
-                <X className="h-4 w-4" />
-              </button>
+                Fechar
+              </Button>
             </div>
 
-            <dl className="mt-3 space-y-2 text-[12px]">
-              <div className="flex justify-between gap-3">
-                <dt className="text-texto-dim">Arquivo</dt>
-                <dd className="truncate font-mono text-texto">
+            <dl
+              className="zl-stack"
+              style={{ gap: "var(--space-2)", margin: "var(--space-4) 0" }}
+            >
+              <div className="zl-row-between">
+                <dt className="eyebrow zl-faint">ARQUIVO</dt>
+                <dd className="data" style={{ margin: 0 }}>
                   {selecionado.arquivo ?? "MEDIA_BACKUP.dat"}
                 </dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-texto-dim">Formato</dt>
-                <dd className="text-texto">
+              <div className="zl-row-between">
+                <dt className="eyebrow zl-faint">FORMATO</dt>
+                <dd className="small" style={{ margin: 0 }}>
                   {FORMATO[selecionado.formato].rotulo}
                 </dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-texto-dim">Horário original</dt>
-                <dd className="text-texto">{selecionado.hora}</dd>
+              <div className="zl-row-between">
+                <dt className="eyebrow zl-faint">HORÁRIO ORIGINAL</dt>
+                <dd className="data" style={{ margin: 0 }}>
+                  {selecionado.hora}
+                </dd>
               </div>
               {selecionado.origem ? (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-texto-dim">Contato</dt>
-                  <dd className="font-mono text-texto">{selecionado.origem}</dd>
+                <div className="zl-row-between">
+                  <dt className="eyebrow zl-faint">CONTATO</dt>
+                  <dd className="data" style={{ margin: 0 }}>
+                    {selecionado.origem}
+                  </dd>
                 </div>
               ) : null}
               {selecionado.tamanho ? (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-texto-dim">Tamanho</dt>
-                  <dd className="text-texto">{selecionado.tamanho}</dd>
+                <div className="zl-row-between">
+                  <dt className="eyebrow zl-faint">TAMANHO</dt>
+                  <dd className="data" style={{ margin: 0 }}>
+                    {selecionado.tamanho}
+                  </dd>
                 </div>
               ) : null}
               {selecionado.resolucao ? (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-texto-dim">Resolução</dt>
-                  <dd className="text-texto">{selecionado.resolucao}</dd>
+                <div className="zl-row-between">
+                  <dt className="eyebrow zl-faint">RESOLUÇÃO</dt>
+                  <dd className="data" style={{ margin: 0 }}>
+                    {selecionado.resolucao}
+                  </dd>
                 </div>
               ) : null}
               {selecionado.dispositivo ? (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-texto-dim">Origem no backup</dt>
-                  <dd className="text-right text-texto">{selecionado.dispositivo}</dd>
+                <div className="zl-row-between">
+                  <dt className="eyebrow zl-faint">ORIGEM NO BACKUP</dt>
+                  <dd className="small" style={{ margin: 0, textAlign: "right" }}>
+                    {selecionado.dispositivo}
+                  </dd>
                 </div>
               ) : null}
             </dl>
 
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-base-line bg-base-panel px-3 py-2 text-[11px] text-texto-mute">
-              <HardDrive className="h-3.5 w-3.5 flex-shrink-0 text-zap" />
+            <div
+              className="zl-row small zl-muted"
+              style={{
+                padding: "8px 10px",
+                borderRadius: "var(--radius-sm)",
+                background: "var(--surface-2)",
+                border: "1px solid var(--line)",
+              }}
+            >
+              <Icon name="check" size={14} color="var(--trace)" />
               <span>Metadados íntegros · validado via backup local</span>
             </div>
           </div>
@@ -353,88 +496,137 @@ export function AudiosInterativos({
   }
 
   return (
-    <div>
-      <div className="space-y-2.5">
-        {bloco.itens.map((item, i) => {
-          const meu = item.de === "alvo";
-          const ativo = tocando === i;
-          const total = duracaoParaSegundos(item.duracao);
-          const decorrido = progressoSeg[i] ?? 0;
-          const razao = Math.min(1, decorrido / total);
-          const barras = 24;
+    <div className="zl-stack" style={{ gap: "var(--space-2)" }}>
+      {bloco.itens.map((item, i) => {
+        const meu = item.de === "alvo";
+        const ativo = tocando === i;
+        const total = duracaoParaSegundos(item.duracao);
+        const decorrido = progressoSeg[i] ?? 0;
+        const razao = Math.min(1, decorrido / total);
+        const barras = 24;
 
-          return (
-            <div key={i} className={`flex ${meu ? "justify-end" : "justify-start"}`}>
+        return (
+          <div
+            key={i}
+            style={{
+              display: "flex",
+              justifyContent: meu ? "flex-end" : "flex-start",
+            }}
+          >
+            <div
+              style={{
+                width: "92%",
+                borderRadius: "var(--radius-sm)",
+                padding: "10px 12px",
+                background: meu ? "var(--surface-3)" : "var(--surface-2)",
+                border: "1px solid var(--line)",
+              }}
+            >
+              <div className="zl-row" style={{ gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => alternarPlay(i)}
+                  aria-label={ativo ? "Pausar áudio" : "Reproduzir áudio"}
+                  className="data"
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: "var(--radius-sm)",
+                    background: ativo ? "var(--signal)" : "var(--surface-1)",
+                    color: ativo ? "var(--on-signal)" : "var(--ink)",
+                    border: "1px solid var(--line-strong)",
+                    cursor: "pointer",
+                    display: "grid",
+                    placeItems: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  {ativo ? "II" : "▶"}
+                </button>
+
+                <span
+                  style={{
+                    display: "flex",
+                    height: 24,
+                    flex: 1,
+                    alignItems: "center",
+                    gap: 2,
+                  }}
+                  aria-hidden
+                >
+                  {Array.from({ length: barras }).map((_, b) => {
+                    const preenchida = b / barras <= razao && decorrido > 0;
+                    return (
+                      <span
+                        key={b}
+                        style={{
+                          flex: 1,
+                          height: `${onda(i, b)}%`,
+                          borderRadius: 1,
+                          background: preenchida
+                            ? "var(--signal)"
+                            : "var(--line-strong)",
+                        }}
+                      />
+                    );
+                  })}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={alternarVelocidade}
+                  className="data"
+                  style={{
+                    padding: "2px 6px",
+                    borderRadius: "var(--radius-xs)",
+                    background: "var(--surface-1)",
+                    border: "1px solid var(--line)",
+                    color: "var(--ink-muted)",
+                    cursor: "pointer",
+                    fontSize: 10.5,
+                  }}
+                  title="Alterar velocidade"
+                >
+                  {velocidade}x
+                </button>
+
+                <span className="data zl-muted" style={{ fontSize: 11 }}>
+                  {ativo || decorrido > 0
+                    ? formatarSegundos(decorrido)
+                    : item.duracao}
+                </span>
+              </div>
+
+              {item.transcricao ? (
+                <p
+                  className="small zl-muted"
+                  style={{
+                    margin: "8px 0 0",
+                    paddingTop: 8,
+                    borderTop: "1px solid var(--line)",
+                    fontStyle: "italic",
+                  }}
+                >
+                  {item.transcricao}
+                </p>
+              ) : null}
+
               <div
-                className={`w-[92%] rounded-xl px-3 py-2.5 ${
-                  meu ? "bg-zap-deep" : "bg-base-panel"
-                }`}
+                className="zl-row-between eyebrow zl-faint"
+                style={{ marginTop: 6, fontSize: 9.5 }}
               >
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => alternarPlay(i)}
-                    aria-label={ativo ? "Pausar áudio" : "Reproduzir áudio"}
-                    className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/15 text-texto transition hover:bg-white/25"
-                  >
-                    {ativo ? (
-                      <Pause className="h-3.5 w-3.5 fill-texto" />
-                    ) : (
-                      <Play className="h-3.5 w-3.5 translate-x-[1px] fill-texto" />
-                    )}
-                  </button>
-
-                  <span className="flex h-6 flex-1 items-center gap-[2px]" aria-hidden>
-                    {Array.from({ length: barras }).map((_, b) => {
-                      const preenchida = b / barras <= razao && decorrido > 0;
-                      return (
-                        <span
-                          key={b}
-                          className={`flex-1 rounded-full transition-colors ${
-                            preenchida ? "bg-zap" : "bg-white/35"
-                          }`}
-                          style={{ height: `${onda(i, b)}%` }}
-                        />
-                      );
-                    })}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={alternarVelocidade}
-                    className="flex-shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-texto-mute transition hover:bg-white/20"
-                    title="Alterar velocidade"
-                  >
-                    {velocidade}x
-                  </button>
-
-                  <span className="flex-shrink-0 text-[11px] tabular-nums text-texto-mute">
-                    {ativo || decorrido > 0
-                      ? formatarSegundos(decorrido)
-                      : item.duracao}
-                  </span>
-                </div>
-
-                {item.transcricao ? (
-                  <p className="mt-2 border-t border-white/10 pt-2 text-[12.5px] italic leading-snug text-texto-mute">
-                    {item.transcricao}
-                  </p>
-                ) : null}
-
-                <div className="mt-1 flex items-center justify-between text-[10px] text-texto-dim">
-                  <span className="flex items-center gap-1">
-                    <ShieldCheck className="h-2.5 w-2.5 text-zap" />
-                    Transcrição automática
-                  </span>
-                  <span className="tabular-nums">{item.hora}</span>
-                </div>
+                <span className="zl-row" style={{ gap: 4 }}>
+                  <Icon name="check" size={11} color="var(--trace)" />
+                  TRANSCRIÇÃO AUTOMÁTICA
+                </span>
+                <span>{item.hora}</span>
               </div>
             </div>
-          );
-        })}
-      </div>
+          </div>
+        );
+      })}
       {bloco.nota ? (
-        <p className="mt-3 text-[12px] leading-relaxed text-texto-dim">
+        <p className="small zl-muted" style={{ margin: "4px 0 0" }}>
           {bloco.nota}
         </p>
       ) : null}

@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Botao, Campo, Erro, enviarJson } from "./Campo";
+import { Button } from "@/components/zl/ZapLensDS";
+import { enviarJson } from "./Campo";
 
 /**
- * Login: só o e-mail da compra.
+ * Login: somente o e-mail da compra, no Design System ZapLens.
  */
 export default function FormularioEntrada() {
   const router = useRouter();
@@ -27,32 +28,57 @@ export default function FormularioEntrada() {
       setEnviando(false);
       return;
     }
-    // replace, não push: o botão voltar não deve retornar ao login.
     router.replace("/relatorio");
     router.refresh();
   }
 
   return (
-    <form onSubmit={enviar} className="mt-6 space-y-4" noValidate>
-      <Campo
-        id="email"
-        rotulo="Seu e-mail"
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        autoCapitalize="none"
-        spellCheck={false}
-        placeholder="Digite seu e-mail aqui"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-      />
-      <Erro texto={erro} />
-      <Botao
-        enviando={enviando}
-        rotulo="Acessar meu relatório"
-        rotuloEnviando="Acessando"
-        disabled={!podeEnviar}
-      />
+    <form onSubmit={enviar} className="zl-stack" style={{ gap: "var(--space-3)" }} noValidate>
+      <div>
+        <label htmlFor="email" className="zl-label">
+          E-mail do agente
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="agente@email.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="zl-input"
+        />
+      </div>
+
+      {erro ? (
+        <p
+          className="small"
+          style={{
+            margin: 0,
+            padding: "8px 10px",
+            borderRadius: "var(--radius-sm)",
+            background: "var(--stamp-soft)",
+            border: "1px solid var(--stamp)",
+            color: "var(--stamp)",
+          }}
+        >
+          {erro}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        block
+        disabled={!podeEnviar || enviando}
+        iconRight={enviando ? undefined : "seta"}
+      >
+        {enviando ? "Autenticando..." : "Acessar meu relatório"}
+      </Button>
     </form>
   );
 }

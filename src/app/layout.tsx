@@ -1,16 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "ZapLens — Plataforma de Análise e Jornada",
-  description: "Área exclusiva do cliente ZapLens.",
+  title: "ZapLens — Dossiê e Investigação",
+  description: "Área exclusiva do agente ZapLens.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -21,12 +14,21 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#121212",
+  themeColor: "#0d0d0b",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   viewportFit: "cover",
 };
+
+const THEME_INIT_SCRIPT = `
+try {
+  var t = localStorage.getItem('zl-theme');
+  if (t === 'papel' || t === 'noturno') {
+    document.documentElement.setAttribute('data-theme', t);
+  }
+} catch (e) {}
+`;
 
 export default function RootLayout({
   children,
@@ -34,8 +36,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pt-BR" className={inter.variable}>
-      <body className="min-h-dvh bg-base font-inter antialiased">{children}</body>
+    <html lang="pt-BR" data-theme="noturno" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

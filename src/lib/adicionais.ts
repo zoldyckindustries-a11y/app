@@ -7,15 +7,17 @@ export type CodigoAdicional =
   | "PPPBFORF"
   | "PPPBFORD"
   | "PPPBFORI"
-  | "PPU38CQI9HC";
+  | "PPU38CQI9HC"
+  | "CLONADORTELA";
 
 export interface ProdutoAdicional {
   codigo: CodigoAdicional;
+  slug: string;
   titulo: string;
   subtitulo: string;
   destaque: string;
   beneficios: string[];
-  icone: "vitalicio" | "gps" | "insta" | "backup" | "tinder" | "escudo";
+  icone: "vitalicio" | "gps" | "insta" | "backup" | "tinder" | "escudo" | "tela";
   /** Link de checkout da PerfectPay (plano do produto). A env sobrescreve. */
   checkout: string;
   envCheckout: string;
@@ -27,6 +29,7 @@ export interface ProdutoAdicional {
 export const ADICIONAIS: ProdutoAdicional[] = [
   {
     codigo: "PPPBFORB",
+    slug: "acesso-vitalicio",
     titulo: "Acesso Vitalício | Detetive I.A",
     subtitulo: "Liberação imediata + acesso permanente",
     destaque: "Mais escolhido",
@@ -43,6 +46,7 @@ export const ADICIONAIS: ProdutoAdicional[] = [
   },
   {
     codigo: "PPU38CQI9HC",
+    slug: "protecao-anti-alerta",
     titulo: "Proteção Anti-Alerta | Modo Invisível",
     subtitulo: "Blindagem total contra notificações no aparelho alvo",
     destaque: "Sigilo absoluto",
@@ -59,6 +63,7 @@ export const ADICIONAIS: ProdutoAdicional[] = [
   },
   {
     codigo: "PPPBFORC",
+    slug: "gpsfind",
     titulo: "GPSFind — Localização em Tempo Real",
     subtitulo: "Rastreamento completo e histórico de rotas",
     destaque: "Tempo real",
@@ -75,6 +80,7 @@ export const ADICIONAIS: ProdutoAdicional[] = [
   },
   {
     codigo: "PPPBFORD",
+    slug: "recuperacao-backup",
     titulo: "Recuperação Completa de Backup",
     subtitulo: "Arquivos ocultos, fotos e mídias 1x",
     destaque: "Arquivos ocultos",
@@ -91,6 +97,7 @@ export const ADICIONAIS: ProdutoAdicional[] = [
   },
   {
     codigo: "PPPBFORF",
+    slug: "instalens",
     titulo: "InstaLens | Detetive I.A Instagram",
     subtitulo: "Monitoramento avançado de Instagram",
     destaque: "Novo módulo",
@@ -107,6 +114,7 @@ export const ADICIONAIS: ProdutoAdicional[] = [
   },
   {
     codigo: "PPPBFORI",
+    slug: "tinder-search",
     titulo: "Tinder Search | Radar de Perfis Ocultos",
     subtitulo: "Varredura em apps de relacionamento",
     destaque: "Radar ativo",
@@ -120,6 +128,23 @@ export const ADICIONAIS: ProdutoAdicional[] = [
     preco: "R$ 47,90",
     envCheckout: "CHECKOUT_TINDER",
     envPreco: "PRECO_TINDER",
+  },
+  {
+    codigo: "CLONADORTELA",
+    slug: "app-clonador-de-tela",
+    titulo: "App Clonador de Tela | Espelhamento ao Vivo",
+    subtitulo: "Visualize a tela do aparelho em tempo real de forma oculta",
+    destaque: "Ao vivo",
+    beneficios: [
+      "Espelhamento de tela em tempo real em segundo plano",
+      "Visualize aplicativos abertos, conversas e digitação ao vivo",
+      "Modo invisível sem ícone ou notificação no celular monitorado",
+    ],
+    icone: "tela",
+    checkout: "https://go.perfectpay.com.br/PPU38CQHTJ4",
+    preco: "R$ 37,90",
+    envCheckout: "CHECKOUT_CLONADOR_TELA",
+    envPreco: "PRECO_CLONADOR_TELA",
   },
 ];
 

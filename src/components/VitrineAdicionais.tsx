@@ -9,6 +9,7 @@ import {
   Instagram,
   LockOpen,
   MapPin,
+  MonitorSmartphone,
 } from "lucide-react";
 import type { AdicionalParaPainel } from "@/lib/adicionais";
 
@@ -54,6 +55,13 @@ const ESTILO_ICONE = {
     fundo: "bg-sky-500/15",
     borda: "border-sky-500/30",
     badge: "bg-sky-500/15 text-sky-300",
+  },
+  tela: {
+    Icone: MonitorSmartphone,
+    cor: "text-cyan-400",
+    fundo: "bg-cyan-500/15",
+    borda: "border-cyan-500/30",
+    badge: "bg-cyan-500/15 text-cyan-300",
   },
 } as const;
 

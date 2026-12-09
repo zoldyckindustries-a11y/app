@@ -22,7 +22,7 @@ DIRECT_URL="postgresql://USUARIO:SENHA@ep-xxxx.REGIAO.aws.neon.tech/neondb?sslmo
 # Senha de acesso ao painel /admin
 # ADMIN_SENHA=""
 
-# Links de checkout PerfectPay dos módulos adicionais no painel
+# Checkouts PerfectPay dos módulos adicionais no painel
 # CHECKOUT_ANTECIPACAO=""
 # PRECO_ANTECIPACAO=""
 # CHECKOUT_VITALICIO=""
@@ -30,6 +30,8 @@ DIRECT_URL="postgresql://USUARIO:SENHA@ep-xxxx.REGIAO.aws.neon.tech/neondb?sslmo
 # CHECKOUT_INSTALENS=""
 # CHECKOUT_BACKUP=""
 # CHECKOUT_TINDER=""
+# CHECKOUT_CLONADOR_TELA=""
+# PRECO_CLONADOR_TELA=""
 
 # Conta de demonstração sem login (só local)
 # PLATAFORMA_ACESSO_LIVRE=1

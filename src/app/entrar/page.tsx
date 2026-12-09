@@ -1,19 +1,15 @@
 import Link from "next/link";
-import { CheckCircle2, ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
 import FormularioEntrada from "@/components/FormularioEntrada";
+import { Card, Icon, Logo, Tag } from "@/components/zl/ZapLensDS";
 import { URL_VENDAS } from "@/lib/config";
 import { contaAtual } from "@/lib/sessao";
 
 export const dynamic = "force-dynamic";
 
 const AVISOS: Record<string, string> = {
-  // Dois casos caem aqui, e a mensagem precisa servir aos dois: quem comprou
-  // há poucos segundos (a confirmação da PerfectPay ainda não chegou) e quem
-  // abriu em outro aparelho. Por isso ela aponta o e-mail, que resolve os
-  // dois sem passar pelo suporte.
   "sem-dados":
-    "Não consegui identificar você automaticamente. Se você acabou de comprar, o acesso chega no e-mail do pagamento em alguns minutos — ou entre abaixo.",
+    "Não foi possível identificar sua sessão automaticamente. Se você acabou de comprar, o acesso chega no e-mail do pagamento em alguns minutos — ou entre abaixo.",
   "link-expirado":
     "Esse link de acesso expirou. Entre com o e-mail da compra.",
   "senha-alterada": "Senha alterada. Entre com a senha nova.",
@@ -39,52 +35,93 @@ export default async function Entrar({
   const erro = ERROS[texto(params.erro) ?? ""] ?? "";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-[26rem] flex-col justify-center px-4 py-10">
-      <div className="animate-subir rounded-3xl border border-base-line bg-base-raise p-6">
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-acento">
-            <ShieldCheck className="h-5 w-5" />
-            <span className="text-[13px] font-bold uppercase tracking-wider">
-              ZapLens
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-zap/15 px-2.5 py-0.5 text-[10.5px] font-bold text-zap">
-            <CheckCircle2 className="h-3 w-3" />
-            Acesso liberado
-          </span>
-        </div>
+    <main
+      className="zl-app"
+      style={{
+        minHeight: "100dvh",
+        justifyContent: "space-between",
+        padding: "var(--space-6) var(--space-4)",
+        maxWidth: 480,
+        margin: "0 auto",
+      }}
+    >
+      {/* Topo */}
+      <div className="zl-row-between">
+        <Logo size={24} />
+        <Tag tone="trace" dot>
+          Acesso liberado
+        </Tag>
+      </div>
 
-        <h1 className="text-[25px] font-extrabold leading-tight tracking-tight text-texto">
-          Pronto, seu acesso chegou!
-        </h1>
-        <p className="mt-2 text-[14px] leading-relaxed text-texto-mute">
-          Coloque seu e-mail aqui para ter acesso ao seu relatório.
-        </p>
-
-        {erro ? (
-          <p className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] leading-snug text-red-300">
-            {erro}
-          </p>
-        ) : null}
-        {aviso && !erro ? (
-          <p className="mt-5 rounded-xl border border-acento/25 bg-acento/10 px-4 py-3 text-[13px] leading-snug text-acento-soft">
-            {aviso}
-          </p>
-        ) : null}
-
-        <FormularioEntrada />
-
-        <p className="mt-6 text-[12px] leading-relaxed text-texto-dim">
-          Não consegue entrar? Fale com o suporte pelo mesmo canal
-          da compra.
-        </p>
-
-        <Link
-          href={URL_VENDAS}
-          className="mt-3 inline-block text-[12px] text-texto-dim underline underline-offset-4 hover:text-texto-mute"
+      {/* Centro */}
+      <div
+        className="zl-stack"
+        style={{ marginTop: "auto", marginBottom: "auto", padding: "var(--space-6) 0" }}
+      >
+        <Card
+          tone="hero"
+          brackets
+          eyebrow="AUTENTICAÇÃO · SESSÃO PRIVADA"
+          title="Pronto, seu acesso chegou."
+          titleAs="h1"
+          subtitle="Informe o e-mail da compra para abrir o seu dossiê."
         >
-          Ainda não fez a consulta
-        </Link>
+          {erro ? (
+            <div
+              className="small"
+              style={{
+                padding: "10px 12px",
+                borderRadius: "var(--radius-sm)",
+                background: "var(--stamp-soft)",
+                border: "1px solid var(--stamp)",
+                color: "var(--stamp)",
+              }}
+            >
+              {erro}
+            </div>
+          ) : null}
+
+          {aviso && !erro ? (
+            <div
+              className="small"
+              style={{
+                padding: "10px 12px",
+                borderRadius: "var(--radius-sm)",
+                background: "var(--signal-soft)",
+                border: "1px solid var(--line-strong)",
+                color: "var(--signal-ink)",
+              }}
+            >
+              {aviso}
+            </div>
+          ) : null}
+
+          <FormularioEntrada />
+        </Card>
+
+        <div style={{ textAlign: "center", display: "grid", gap: "var(--space-2)" }}>
+          <p className="small zl-muted" style={{ margin: 0 }}>
+            Não consegue entrar? Fale com o suporte pelo mesmo canal da compra.
+          </p>
+          <div>
+            <Link
+              href={URL_VENDAS}
+              className="data zl-muted"
+              style={{ textDecoration: "underline", textUnderlineOffset: 4 }}
+            >
+              Ainda não fez a consulta
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Rodapé de segurança */}
+      <div
+        className="zl-row zl-faint"
+        style={{ justifyContent: "center", fontFamily: "var(--font-mono)", fontSize: 11 }}
+      >
+        <Icon name="cadeado" size={13} color="var(--signal-ink)" />
+        <span>CONEXÃO CRIPTOGRAFADA · SESSÃO PRIVADA</span>
       </div>
     </main>
   );
