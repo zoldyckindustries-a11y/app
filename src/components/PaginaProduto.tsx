@@ -227,7 +227,7 @@ export default function PaginaProduto({
         </div>
       </header>
 
-      <main className="zl-main zl-stack">
+      <main className="zl-main zl-section-stack">
         {/* Hero da ferramenta */}
         <Card
           tone="hero"

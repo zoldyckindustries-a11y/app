@@ -57,7 +57,7 @@ export default function AbaMissoes({
   const { nivel } = gamificacao;
 
   return (
-    <div className="zl-stack">
+    <div className="zl-section-stack">
       {/* Cabeçalho + Progresso */}
       <Card
         tone="hero"

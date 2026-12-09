@@ -39,6 +39,8 @@ export default async function Entrar({
       className="zl-app"
       style={{
         minHeight: "100dvh",
+        display: "flex",
+        flexDirection: "column",
         justifyContent: "space-between",
         padding: "var(--space-6) var(--space-4)",
         maxWidth: 480,

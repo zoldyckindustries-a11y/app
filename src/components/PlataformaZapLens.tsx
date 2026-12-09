@@ -333,7 +333,7 @@ export default function PlataformaZapLens({
         ) : null}
 
         {aba === "relatorio" ? (
-          <div className="zl-stack">
+          <div className="zl-section-stack">
             {/* Cabeçalho do Relatório em folha de dossiê */}
             <Card
               tone="paper"
@@ -379,14 +379,7 @@ export default function PlataformaZapLens({
             </nav>
 
             {/* 4 Tiles de Telemetria */}
-            <dl
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(4, 1fr)",
-                gap: "var(--space-2)",
-                margin: 0,
-              }}
-            >
+            <dl className="zl-grid-stats">
               {cartoesPlacar.map((c) => (
                 <div
                   key={c.rotulo}
@@ -394,7 +387,7 @@ export default function PlataformaZapLens({
                     background: "var(--surface-1)",
                     border: "1px solid var(--line)",
                     borderRadius: "var(--radius-md)",
-                    padding: "var(--space-3) var(--space-2)",
+                    padding: "var(--space-3)",
                     display: "grid",
                     gap: 4,
                     justifyItems: "start",

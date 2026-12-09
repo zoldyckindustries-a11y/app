@@ -56,7 +56,7 @@ export default function CentralProdutos({
   }
 
   return (
-    <div className="zl-stack">
+    <div className="zl-section-stack">
       {/* Cabeçalho Loja */}
       <Card
         tone="hero"
@@ -122,7 +122,7 @@ export default function CentralProdutos({
       </div>
 
       {/* Lista de módulos */}
-      <div className="zl-stack" style={{ gap: "var(--space-3)" }}>
+      <div className="zl-grid-2">
         {filtro !== "upgrades" ? (
           <UnlockCard
             layout="stack"

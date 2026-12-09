@@ -358,7 +358,7 @@ export default function Secoes({
   onDesbloquearModulo?: (codigo: string) => void;
 }) {
   return (
-    <div className="zl-stack">
+    <div className="zl-stack" style={{ gap: "var(--space-4)" }}>
       {secoes.map((secao) => {
         const iconName = ICONES[secao.icone];
         const oferta = ofertaDaSecao(secao.id);

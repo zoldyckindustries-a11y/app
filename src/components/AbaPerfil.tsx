@@ -66,7 +66,7 @@ export default function AbaPerfil({
   }
 
   return (
-    <div className="zl-stack">
+    <div className="zl-section-stack">
       {/* Ficha do Agente */}
       <Card
         tone="hero"

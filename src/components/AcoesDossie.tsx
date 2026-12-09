@@ -41,8 +41,8 @@ export default function AcoesDossie({
         borderTop: "1px solid rgba(15,15,13,0.14)",
       }}
     >
-      <span className="data" style={{ opacity: 0.78 }}>
-        SINCRONIZAÇÃO: <strong>{sincTexto}</strong>
+      <span className="data" style={{ color: "var(--paper-muted)" }}>
+        SINCRONIZAÇÃO: <strong style={{ color: "var(--on-paper)" }}>{sincTexto}</strong>
       </span>
       <div className="zl-row">
         <Button

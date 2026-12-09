@@ -85,7 +85,7 @@ export default function AbaInicio({
   const protocoloLimpo = protocolo.replace(/^#/, "");
 
   return (
-    <div className="zl-stack">
+    <div className="zl-section-stack">
       {/* Identificação do Agente */}
       <div className="zl-row-between">
         <button
@@ -159,7 +159,7 @@ export default function AbaInicio({
         eyebrow="ROTINA DO AGENTE"
         title="Jornada de 7 dias"
         aside={
-          <div className="zl-row">
+          <div className="zl-row" style={{ gap: "var(--space-2)", justifyContent: "flex-end" }}>
             {!liberacao.completo ? (
               <Button
                 variant="secondary"
@@ -292,11 +292,9 @@ export default function AbaInicio({
       </Card>
 
       {/* Acesso rápido */}
-      <section className="zl-stack" style={{ gap: "var(--space-3)" }}>
-        <div className="zl-row-between">
-          <h2 className="title" style={{ margin: 0 }}>
-            Acesso rápido
-          </h2>
+      <section>
+        <div className="zl-sec-head">
+          <h2 className="zl-sec-title">Acesso rápido</h2>
           <span className="eyebrow zl-faint">04 ATALHOS</span>
         </div>
         <div className="zl-grid-tiles">
@@ -367,12 +365,12 @@ export default function AbaInicio({
 
       {/* Ferramentas Secretas (sem preços na inicial, botão Acessar -> /ferramentas/[slug]) */}
       <section className="zl-stack" style={{ gap: "var(--space-3)" }}>
-        <div className="zl-row-between" style={{ alignItems: "flex-end" }}>
+        <div className="zl-sec-head" style={{ marginBottom: 0 }}>
           <div>
             <div className="eyebrow zl-faint">
               ARQUIVO · {adquiridosCount}/{adicionais.length} ATIVOS
             </div>
-            <h2 className="title" style={{ margin: "4px 0 0" }}>
+            <h2 className="zl-sec-title" style={{ marginTop: 4 }}>
               Ferramentas secretas
             </h2>
           </div>
@@ -405,7 +403,7 @@ export default function AbaInicio({
           </div>
         </div>
 
-        <div className="zl-stack" style={{ gap: "var(--space-3)" }}>
+        <div className="zl-grid-2">
           {adicionais.map((item) => (
             <UnlockCard
               key={item.slug}
